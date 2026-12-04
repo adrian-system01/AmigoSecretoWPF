@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1425">
+  <title>Amigo Secreto de Navidad</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="app-shell">
+    <div class="glow glow-left"></div>
+    <div class="glow glow-right"></div>
+
+    <section id="setupPanel" class="panel setup-panel hidden">
+      <div class="eyebrow">CONFIGURACION</div>
+      <h1>La pagina esta casi lista</h1>
+      <p>Necesitas configurar Supabase para compartir el sorteo entre los celulares.</p>
+      <div class="setup-card">
+        <ol>
+          <li>Crea un proyecto gratuito en Supabase.</li>
+          <li>Abre SQL Editor y ejecuta <strong>docs/supabase.sql</strong>.</li>
+          <li>Edita <strong>docs/config.js</strong> con la URL y la clave publica.</li>
+          <li>Recarga esta pagina.</li>
+        </ol>
+        <label for="setupPassword">CONTRASEÑA DE ADMINISTRADOR</label>
+        <input id="setupPassword" type="password" minlength="8" autocomplete="new-password">
+        <button id="setupButton" type="button" class="primary">CREAR EL SORTEO</button>
+        <p id="setupMessage" class="message"></p>
+      </div>
+    </section>
+
+    <section id="entryPanel" class="panel entry-panel">
+      <div class="eyebrow">FIESTA DE AMIGO SECRETO</div>
+      <h1>El secreto está</h1>
+      <h2>por comenzar.</h2>
+      <p class="subtitle">Escribe tu nombre y descubre a quién sorprenderás esta Navidad.</p>
+
+      <div class="name-card">
+        <label for="nameInput">¿CÓMO TE LLAMAS?</label>
+        <input id="nameInput" type="text" maxlength="40" autocomplete="name"
+               placeholder="Ejemplo: Adrián">
+        <button id="continueButton" type="button" class="primary">ENTRAR A LA EXPERIENCIA</button>
+        <p id="entryMessage" class="message">Cada participante podrá descubrir su resultado una sola vez.</p>
+      </div>
+      <p class="participants">19 PARTICIPANTES · 19 DESTINOS · CERO REPETICIONES</p>
+    </section>
+
+    <section id="drawPanel" class="panel draw-panel hidden">
+      <div class="draw-copy">
+        <div class="validated">PARTICIPANTE VALIDADO</div>
+        <h2 id="welcomeText">¡Hola!</h2>
+        <p>Tu aventura comienza ahora.</p>
+        <p class="draw-description">La ruleta conservará todos los nombres y mostrará tu amigo secreto.</p>
+        <button id="spinButton" type="button" class="primary">GIRAR LA RULETA ✦</button>
+        <p id="spinHint" class="hint">Respira... la sorpresa está a un giro de distancia.</p>
+      </div>
+
+      <div class="wheel-wrap">
+        <div class="wheel-shell">
+          <div id="wheel" class="wheel"></div>
+          <div class="wheel-center">✦</div>
+        </div>
+        <div class="pointer"></div>
+      </div>
+    </section>
+
+    <section id="finishedPanel" class="panel finished-panel hidden">
+      <div class="finished-star">✧</div>
+      <h1>La sesión está cerrada.</h1>
+      <p>Todos los participantes ya descubrieron su amigo secreto.</p>
+      <div class="closed-badge">SESIÓN CERRADA · SORTEO COMPLETADO</div>
+    </section>
+
+    <footer>
+      <span>UNA EXPERIENCIA PARA COMPARTIR MAGIA</span>
+      <button id="adminButton" type="button" class="admin-button">MODO ADMINISTRADOR</button>
+    </footer>
+  </main>
+
+  <div id="adminModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button id="closeAdmin" class="close" type="button" aria-label="Cerrar">×</button>
+      <div id="adminLogin">
+        <div class="eyebrow">ACCESO RESTRINGIDO</div>
+        <h2>Panel de administrador</h2>
+        <label for="adminPassword">CONTRASEÑA</label>
+        <input id="adminPassword" type="password" autocomplete="current-password">
+        <button id="unlockButton" type="button" class="primary">DESBLOQUEAR PANEL</button>
+      </div>
+      <div id="adminStatus" class="hidden">
+        <div class="eyebrow">PANEL PRIVADO</div>
+        <h2>Asignaciones del sorteo</h2>
+        <p id="completedCount"></p>
+        <div id="assignmentList" class="assignment-list"></div>
+        <div class="admin-actions">
+          <button id="resetButton" type="button" class="secondary">REINICIAR PARTICIPANTES</button>
+          <button id="newDrawButton" type="button" class="secondary">NUEVO SORTEO</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="revealOverlay" class="reveal-overlay hidden">
+    <div class="reveal-card">
+      <div class="eyebrow">TU AMIGO SECRETO</div>
+      <p>Esta Navidad sorprenderás a...</p>
+      <h1 id="resultName">NOMBRE</h1>
+      <div class="divider"></div>
+      <strong>GUARDA EL SECRETO. NO LO REVELES.</strong>
+      <p class="countdown-label">Este mensaje se cerrará en</p>
+      <div id="countdownText" class="countdown">20</div>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+const participantNames = [
+  "LILIANA", "ELMER", "JUNIOR", "YENIFER", "ELISANDRO", "ADRIAN",
+  "ANTHONY", "ANGELINE", "YOVANA", "VIANCA", "CINTHIA", "FABIANA",
+  "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
+];
+
+const config = window.SUPABASE_CONFIG || {};
+const setupPanel = document.getElementById("setupPanel");
+const entryPanel = document.getElementById("entryPanel");
+const drawPanel = document.getElementById("drawPanel");
+const finishedPanel = document.getElementById("finishedPanel");
+const nameInput = document.getElementById("nameInput");
+const continueButton = document.getElementById("continueButton");
+const entryMessage = document.getElementById("entryMessage");
+const welcomeText = document.getElementById("welcomeText");
+const spinButton = document.getElementById("spinButton");
+const spinHint = document.getElementById("spinHint");
+const wheel = document.getElementById("wheel");
+const revealOverlay = document.getElementById("revealOverlay");
+const resultName = document.getElementById("resultName");
+const countdownText = document.getElementById("countdownText");
+
+const adminModal = document.getElementById("adminModal");
+const adminLogin = document.getElementById("adminLogin");
+const adminStatus = document.getElementById("adminStatus");
+const adminPassword = document.getElementById("adminPassword");
+const assignmentList = document.getElementById("assignmentList");
+const completedCount = document.getElementById("completedCount");
+
+const sessionId = new URLSearchParams(location.search).get("session") || "navidad";
+let supabase = null;
+let currentParticipant = null;
+let isSpinning = false;
+
+function showOnly(panel) {
+  [entryPanel, drawPanel, finishedPanel, setupPanel].forEach(item => item.classList.add("hidden"));
+  panel.classList.remove("hidden");
+}
+
+function setEntryMessage(message, error = false) {
+  entryMessage.textContent = message;
+  entryMessage.classList.toggle("error", error);
+}
+
+function configured() {
+  return Boolean(config.url && config.anonKey);
+}
+
+async function initialize() {
+  if (!configured()) {
+    showOnly(setupPanel);
+    return;
+  }
+
+  supabase = window.supabase.createClient(config.url, config.anonKey);
+
+  try {
+    const { data, error } = await supabase.rpc("get_session_status", {
+      p_session_id: sessionId
+    });
+    if (error) throw error;
+
+    if (!data || !data.exists) {
+      showOnly(setupPanel);
+      return;
+    }
+
+    if (data.is_locked) {
+      showOnly(finishedPanel);
+    } else {
+      showOnly(entryPanel);
+      nameInput.focus();
+    }
+  } catch (error) {
+    showOnly(setupPanel);
+    console.error(error);
+  }
+}
+
+continueButton.addEventListener("click", async () => {
+  if (!supabase) return;
+
+  const name = nameInput.value.trim();
+  const participant = participantNames.find(
+    item => item.localeCompare(name, "es", { sensitivity: "base" }) === 0
+  );
+
+  if (!participant) {
+    setEntryMessage("Ese nombre no aparece en la lista.", true);
+    nameInput.select();
+    return;
+  }
+
+  continueButton.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc("check_participant", {
+      p_session_id: sessionId,
+      p_name: participant
+    });
+    if (error) throw error;
+    if (!data.allowed) {
+      setEntryMessage(data.message, true);
+      nameInput.value = "";
+      return;
+    }
+
+    currentParticipant = participant;
+    welcomeText.textContent = `¡Hola, ${participant}!`;
+    entryPanel.classList.add("hidden");
+    drawPanel.classList.remove("hidden");
+  } catch (error) {
+    setEntryMessage("No se pudo validar tu nombre. Intenta nuevamente.", true);
+    console.error(error);
+  } finally {
+    continueButton.disabled = false;
+  }
+});
+
+nameInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") continueButton.click();
+});
+
+spinButton.addEventListener("click", async () => {
+  if (!supabase || isSpinning || !currentParticipant) return;
+
+  isSpinning = true;
+  spinButton.disabled = true;
+  spinHint.textContent = "La suerte está en movimiento...";
+
+  const rotations = 5 * 360;
+  wheel.style.transform = `rotate(${rotations}deg)`;
+
+  await new Promise(resolve => setTimeout(resolve, 4900));
+
+  try {
+    const { data, error } = await supabase.rpc("enter_participant", {
+      p_session_id: sessionId,
+      p_name: currentParticipant
+    });
+    if (error) throw error;
+    if (!data || !data.ok) throw new Error(data?.message || "No se pudo completar el sorteo.");
+
+    const finalRotation = rotations + (360 - participantNames.indexOf(data.assigned) * (360 / participantNames.length));
+    wheel.style.transform = `rotate(${finalRotation}deg)`;
+    await new Promise(resolve => setTimeout(resolve, 600));
+
+    await reveal(data.assigned);
+
+    if (data.is_locked) {
+      showOnly(finishedPanel);
+    } else {
+      drawPanel.classList.add("hidden");
+      entryPanel.classList.remove("hidden");
+      nameInput.value = "";
+      setEntryMessage("Participación registrada. El siguiente participante puede ingresar.", false);
+      nameInput.focus();
+    }
+  } catch (error) {
+    spinHint.textContent = "No se pudo guardar el resultado.";
+    console.error(error);
+  } finally {
+    isSpinning = false;
+    spinButton.disabled = false;
+    wheel.style.transform = "rotate(0deg)";
+    currentParticipant = null;
+  }
+});
+
+async function reveal(name) {
+  resultName.textContent = name;
+  revealOverlay.classList.remove("hidden");
+
+  for (let seconds = 20; seconds >= 1; seconds--) {
+    countdownText.textContent = String(seconds).padStart(2, "0");
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+
+  revealOverlay.classList.add("hidden");
+}
+
+document.getElementById("adminButton").addEventListener("click", () => {
+  adminModal.classList.remove("hidden");
+  adminLogin.classList.remove("hidden");
+  adminStatus.classList.add("hidden");
+  adminPassword.value = "";
+});
+
+document.getElementById("closeAdmin").addEventListener("click", () => {
+  adminModal.classList.add("hidden");
+});
+
+document.getElementById("unlockButton").addEventListener("click", async () => {
+  if (!supabase) return;
+
+  const password = adminPassword.value;
+  try {
+    const { data, error } = await supabase.rpc("get_admin_status", {
+      p_session_id: sessionId,
+      p_password: password
+    });
+    if (error) throw error;
+    if (!data || !data.ok) {
+      alert("Contraseña incorrecta.");
+      return;
+    }
+
+    completedCount.textContent = `${data.completed_count} / ${participantNames.length} completados`;
+    assignmentList.innerHTML = data.assignments.map((item, index) => `
+      <div class="assignment-row">
+        <strong>${index + 1}. ${item.participant}</strong>
+        <span>${item.assigned_to}</span>
+        <span>${item.completed ? "Completado" : "Pendiente"}</span>
+      </div>
+    `).join("");
+    adminLogin.classList.add("hidden");
+    adminStatus.classList.remove("hidden");
+  } catch (error) {
+    alert("No se pudo abrir el panel.");
+    console.error(error);
+  }
+});
+
+document.getElementById("resetButton").addEventListener("click", async () => {
+  if (!await confirmAdminAction("¿Reiniciar los participantes?")) return;
+  await runAdminAction("reset_session");
+});
+
+document.getElementById("newDrawButton").addEventListener("click", async () => {
+  if (!await confirmAdminAction("¿Crear un nuevo sorteo?")) return;
+  await runAdminAction("new_draw_session");
+});
+
+async function confirmAdminAction(message) {
+  return window.confirm(message);
+}
+
+async function runAdminAction(functionName) {
+  try {
+    const { data, error } = await supabase.rpc(functionName, {
+      p_session_id: sessionId,
+      p_password: adminPassword.value
+    });
+    if (error) throw error;
+    if (!data || !data.ok) throw new Error("Acción denegada.");
+    adminModal.classList.add("hidden");
+    showOnly(entryPanel);
+    nameInput.value = "";
+    setEntryMessage("El sorteo fue reiniciado.", false);
+  } catch (error) {
+    alert("No se pudo completar la acción.");
+    console.error(error);
+  }
+}
+
+initialize();
+
+const setupPassword = document.getElementById("setupPassword");
+const setupButton = document.getElementById("setupButton");
+const setupMessage = document.getElementById("setupMessage");
+
+setupButton?.addEventListener("click", async () => {
+  if (!supabase) {
+    setupMessage.textContent = "Configura primero Supabase en docs/config.js.";
+    setupMessage.classList.add("error");
+    return;
+  }
+
+  const password = setupPassword.value;
+  if (password.length < 8) {
+    setupMessage.textContent = "La contraseña debe tener al menos 8 caracteres.";
+    setupMessage.classList.add("error");
+    return;
+  }
+
+  setupButton.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc("setup_session", {
+      p_session_id: sessionId,
+      p_password: password
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message || "No se pudo crear el sorteo.");
+
+    setupMessage.textContent = "Sorteo creado correctamente.";
+    setupMessage.classList.remove("error");
+    showOnly(entryPanel);
+    nameInput.focus();
+  } catch (error) {
+    setupMessage.textContent = error.message || "No se pudo crear el sorteo.";
+    setupMessage.classList.add("error");
+  } finally {
+    setupButton.disabled = false;
+  }
+});

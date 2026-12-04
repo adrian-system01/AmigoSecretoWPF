@@ -1,0 +1,9 @@
+{
+  "name": "Amigo Secreto de Navidad",
+  "short_name": "Amigo Secreto",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1425",
+  "theme_color": "#0b1425",
+  "description": "Sorteo navideño de amigo secreto"
+}

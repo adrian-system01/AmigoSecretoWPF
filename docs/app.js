@@ -55,7 +55,6 @@ const originalAssignments = {
   DYLAN: "NICSA",
   NICOLAS: "JUNIOR"
 };
-const wheelLabels = [];
 const wheelSound = new Audio("./assets/wheel-spin.wav");
 const resultSound = new Audio("./assets/result-chime.wav");
 const backgroundMusic = new Audio("./assets/holiday-music.wav");
@@ -182,29 +181,6 @@ function buildWheelLabels() {
   context.fillStyle = "#FFFFFF";
   context.fill();
 
-  const shell = wheel.closest(".wheel-shell");
-  const rotator = wheel.closest(".wheel-rotator");
-  rotator.querySelectorAll(".wheel-label").forEach(label => label.remove());
-  const visibleWidth = shell.clientWidth || shell.getBoundingClientRect().width;
-  const labelRadius = visibleWidth > 0
-    ? visibleWidth * 0.39
-    : 138;
-  participantNames.forEach((name, index) => {
-    const label = document.createElement("span");
-    label.className = "wheel-label";
-    label.textContent = name;
-    const angle = -90 + (index + 0.5) * segment;
-    const radians = angle * Math.PI / 180;
-    const x = visibleWidth / 2 + Math.cos(radians) * labelRadius;
-    const y = visibleWidth / 2 + Math.sin(radians) * labelRadius;
-    label.style.left = `${x}px`;
-    label.style.top = `${y}px`;
-    label.style.marginLeft = "-26px";
-    label.style.marginTop = "-8px";
-    label.style.transform =
-      `translate(0, 0) rotate(${angle + 90}deg)`;
-    rotator.appendChild(label);
-  });
 }
 
 function staticSessionLocked() {
@@ -610,7 +586,7 @@ function startSnowfall() {
  const particles = [];
 
  function resize() {
-   const scale = window.devicePixelRatio || 1;
+   const scale = Math.min(window.devicePixelRatio || 1, 1.5);
    canvas.width = innerWidth * scale;
    canvas.height = innerHeight * scale;
    canvas.style.width = `${innerWidth}px`;
@@ -622,26 +598,32 @@ function startSnowfall() {
    particle.x = Math.random() * innerWidth;
    particle.y = initial ? Math.random() * innerHeight : -24;
    particle.size = 7 + Math.random() * 12;
-   particle.speed = 18 + Math.random() * 38;
+   particle.speed = 40 + Math.random() * 45;
    particle.swing = 8 + Math.random() * 20;
    particle.phase = Math.random() * Math.PI * 2;
    particle.rotation = Math.random() * Math.PI * 2;
    particle.spin = (Math.random() - 0.5) * 1.8;
    particle.color = colors[Math.floor(Math.random() * colors.length)];
+   particle.symbol = Math.random() > 0.7 ? "✦" : "❄";
  }
 
  resize();
  window.addEventListener("resize", resize);
- for (let i = 0; i < 38; i++) {
+ for (let i = 0; i < 24; i++) {
    const particle = {};
    reset(particle, true);
    particles.push(particle);
  }
 
  let previous = performance.now();
+ let lastFrame = 0;
  function animate(now) {
-   const delta = Math.min((now - previous) / 1000, 0.04);
+   requestAnimationFrame(animate);
+   if (now - lastFrame < 1000 / 30) return;
+
+   const delta = Math.min((now - previous) / 1000, 0.08);
    previous = now;
+   lastFrame = now;
    context.clearRect(0, 0, innerWidth, innerHeight);
 
    particles.forEach(particle => {
@@ -658,12 +640,11 @@ function startSnowfall() {
      context.font = `${particle.size}px Segoe UI Symbol`;
      context.textAlign = "center";
      context.textBaseline = "middle";
-     context.fillText(Math.random() > 0.7 ? "✦" : "❄", 0, 0);
+     context.fillText(particle.symbol, 0, 0);
      context.restore();
 
      if (particle.y > innerHeight + 30) reset(particle);
    });
-   requestAnimationFrame(animate);
  }
  requestAnimationFrame(animate);
 }

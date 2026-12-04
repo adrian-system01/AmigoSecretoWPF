@@ -203,28 +203,6 @@ input:focus { border-color: #6558f5; box-shadow: 0 0 0 3px rgba(101,88,245,.12);
   transform-origin: 50% 50%;
 }
 
-.wheel-label {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 52px;
-  height: 16px;
-  margin-left: -26px;
-  margin-top: -8px;
-  color: white;
-  font-size: 7px;
-  font-weight: 800;
-  text-align: center;
-  line-height: 16px;
-  transform-origin: center;
-  pointer-events: none;
-  z-index: 2;
-  text-shadow: 0 1px 3px rgba(0,0,0,.72), 0 0 2px rgba(0,0,0,.72);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .wheel-center {
   position: absolute;
   inset: 50% auto auto 50%;

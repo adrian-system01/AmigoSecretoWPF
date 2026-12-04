@@ -323,7 +323,10 @@ footer {
   .wheel-wrap { width: min(360px, 100%); max-height: 390px; }
   .wheel-shell { width: 320px; height: 320px; }
   footer span { display: none; }
-  footer { justify-content: flex-end; }
+  footer {
+    justify-content: flex-end;
+    min-height: 44px;
+  }
   .admin-actions { flex-direction: column; }
   .assignment-row { grid-template-columns: 1fr; }
   .reveal-card { padding: 24px 22px; border-radius: 22px; }

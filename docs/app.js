@@ -145,14 +145,16 @@ function configured() {
 }
 
 async function initialize() {
-  if (!configured()) {
-    buildStaticAssignments();
-    showOnly(staticSessionLocked() ? finishedPanel : entryPanel);
-    if (!staticSessionLocked()) nameInput.focus();
-    return;
+  buildStaticAssignments();
+  showOnly(staticSessionLocked() ? finishedPanel : entryPanel);
+  if (!staticSessionLocked()) {
+    nameInput.focus();
+  }
+  if (configured()) {
+    supabase = window.supabase?.createClient(config.url, config.anonKey) || null;
   }
 
-  supabase = window.supabase.createClient(config.url, config.anonKey);
+  if (!supabase) return;
 
   try {
     const { data, error } = await supabase.rpc("get_session_status", {
@@ -338,6 +340,13 @@ document.getElementById("adminButton").addEventListener("click", () => {
 
 document.getElementById("closeAdmin").addEventListener("click", () => {
   adminModal.classList.add("hidden");
+});
+
+window.addEventListener("keydown", event => {
+  if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "a") {
+    event.preventDefault();
+    document.getElementById("adminButton").click();
+  }
 });
 
 document.getElementById("unlockButton").addEventListener("click", async () => {

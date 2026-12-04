@@ -31,6 +31,44 @@ const sessionId = new URLSearchParams(location.search).get("session") || "navida
 let supabase = null;
 let currentParticipant = null;
 let isSpinning = false;
+let staticAssignments = [];
+let staticCompleted = [];
+
+function mulberry32(seed) {
+  return function () {
+    let value = seed += 0x6D2B79F5;
+    value = Math.imul(value ^ value >>> 15, value | 1);
+    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+    return ((value ^ value >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function buildStaticAssignments() {
+  const seed = 20261204;
+  const random = mulberry32(seed);
+  const participants = [...participantNames];
+
+  for (let i = participants.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [participants[i], participants[j]] = [participants[j], participants[i]];
+  }
+
+  const offset = 1 + Math.floor(random() * (participants.length - 1));
+  staticAssignments = participants.map((participant, index) => ({
+    participant,
+    assigned_to: participants[(index + offset) % participants.length]
+  }));
+
+  try {
+    staticCompleted = JSON.parse(localStorage.getItem(`secretCompleted:${sessionId}`) || "[]");
+  } catch {
+    staticCompleted = [];
+  }
+}
+
+function staticSessionLocked() {
+  return staticCompleted.length >= participantNames.length;
+}
 
 function showOnly(panel) {
   [entryPanel, drawPanel, finishedPanel, setupPanel].forEach(item => item.classList.add("hidden"));
@@ -48,7 +86,9 @@ function configured() {
 
 async function initialize() {
   if (!configured()) {
-    showOnly(setupPanel);
+    buildStaticAssignments();
+    showOnly(staticSessionLocked() ? finishedPanel : entryPanel);
+    if (!staticSessionLocked()) nameInput.focus();
     return;
   }
 
@@ -78,8 +118,6 @@ async function initialize() {
 }
 
 continueButton.addEventListener("click", async () => {
-  if (!supabase) return;
-
   const name = nameInput.value.trim();
   const participant = participantNames.find(
     item => item.localeCompare(name, "es", { sensitivity: "base" }) === 0
@@ -88,6 +126,19 @@ continueButton.addEventListener("click", async () => {
   if (!participant) {
     setEntryMessage("Ese nombre no aparece en la lista.", true);
     nameInput.select();
+    return;
+  }
+
+  if (!supabase) {
+    if (staticCompleted.includes(participant)) {
+      setEntryMessage("Este participante ya descubrió su amigo secreto.", true);
+      nameInput.value = "";
+      return;
+    }
+    currentParticipant = participant;
+    welcomeText.textContent = `¡Hola, ${participant}!`;
+    entryPanel.classList.add("hidden");
+    drawPanel.classList.remove("hidden");
     return;
   }
 
@@ -121,7 +172,7 @@ nameInput.addEventListener("keydown", event => {
 });
 
 spinButton.addEventListener("click", async () => {
-  if (!supabase || isSpinning || !currentParticipant) return;
+  if (isSpinning || !currentParticipant) return;
 
   isSpinning = true;
   spinButton.disabled = true;
@@ -133,6 +184,31 @@ spinButton.addEventListener("click", async () => {
   await new Promise(resolve => setTimeout(resolve, 4900));
 
   try {
+    if (!supabase) {
+      const assignment = staticAssignments.find(item => item.participant === currentParticipant);
+      if (!assignment) throw new Error("Participante no válido.");
+
+      staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
+      localStorage.setItem(`secretCompleted:${sessionId}`, JSON.stringify(staticCompleted));
+
+      const targetIndex = participantNames.indexOf(assignment.assigned_to);
+      const finalRotation = rotations + (360 - targetIndex * (360 / participantNames.length));
+      wheel.style.transform = `rotate(${finalRotation}deg)`;
+      await new Promise(resolve => setTimeout(resolve, 600));
+      await reveal(assignment.assigned_to);
+
+      if (staticSessionLocked()) {
+        showOnly(finishedPanel);
+      } else {
+        drawPanel.classList.add("hidden");
+        entryPanel.classList.remove("hidden");
+        nameInput.value = "";
+        setEntryMessage("Participación registrada. El siguiente participante puede ingresar.", false);
+        nameInput.focus();
+      }
+      return;
+    }
+
     const { data, error } = await supabase.rpc("enter_participant", {
       p_session_id: sessionId,
       p_name: currentParticipant
@@ -190,9 +266,26 @@ document.getElementById("closeAdmin").addEventListener("click", () => {
 });
 
 document.getElementById("unlockButton").addEventListener("click", async () => {
-  if (!supabase) return;
-
   const password = adminPassword.value;
+  if (!supabase) {
+    if (password !== "Navidad2026") {
+      alert("Contraseña incorrecta.");
+      return;
+    }
+
+    completedCount.textContent = `${staticCompleted.length} / ${participantNames.length} completados`;
+    assignmentList.innerHTML = staticAssignments.map((item, index) => `
+      <div class="assignment-row">
+        <strong>${index + 1}. ${item.participant}</strong>
+        <span>${item.assigned_to}</span>
+        <span>${staticCompleted.includes(item.participant) ? "Completado" : "Pendiente"}</span>
+      </div>
+    `).join("");
+    adminLogin.classList.add("hidden");
+    adminStatus.classList.remove("hidden");
+    return;
+  }
+
   try {
     const { data, error } = await supabase.rpc("get_admin_status", {
       p_session_id: sessionId,
@@ -235,6 +328,21 @@ async function confirmAdminAction(message) {
 }
 
 async function runAdminAction(functionName) {
+  if (!supabase) {
+    if (functionName === "reset_session") {
+      staticCompleted = [];
+      localStorage.removeItem(`secretCompleted:${sessionId}`);
+    } else {
+      staticCompleted = [];
+      localStorage.removeItem(`secretCompleted:${sessionId}`);
+    }
+    adminModal.classList.add("hidden");
+    showOnly(entryPanel);
+    nameInput.value = "";
+    setEntryMessage("El sorteo fue reiniciado.", false);
+    return;
+  }
+
   try {
     const { data, error } = await supabase.rpc(functionName, {
       p_session_id: sessionId,

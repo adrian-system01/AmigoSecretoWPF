@@ -174,7 +174,7 @@ function readStoredArray(key) {
 }
 
 function buildStaticAssignments() {
-  const completedKey = `secretCompleted:${sessionId}`;
+  const completedKey = `secretCompletedWithPin:${sessionId}`;
   staticAssignments = participantNames.map(participant => ({
     participant,
     assigned_to: originalAssignments[participant]
@@ -284,7 +284,7 @@ spinButton.addEventListener("click", async () => {
 
     staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
     localStorage.setItem(
-      `secretCompleted:${sessionId}`,
+      `secretCompletedWithPin:${sessionId}`,
       JSON.stringify(staticCompleted)
     );
 
@@ -387,8 +387,8 @@ document.getElementById("unlockButton").addEventListener("click", () => {
   assignmentList.innerHTML = adminAssignments.map((item, index) => `
     <div class="assignment-row">
       <strong>${index + 1}. ${item.participant}</strong>
-      <span>${item.assigned_to}</span>
       <span class="pin-code">${item.pin}</span>
+      <span>${item.assigned_to}</span>
       <span>${item.completed ? "Completado" : "Pendiente"}</span>
     </div>
   `).join("");
@@ -456,7 +456,7 @@ async function runAdminAction(functionName) {
     }
 
     localStorage.setItem(
-      `secretCompleted:${sessionId}`,
+      `secretCompletedWithPin:${sessionId}`,
       JSON.stringify(staticCompleted)
     );
     adminModal.classList.add("hidden");

@@ -16,6 +16,7 @@ const welcomeText = document.getElementById("welcomeText");
 const spinButton = document.getElementById("spinButton");
 const spinHint = document.getElementById("spinHint");
 const wheel = document.getElementById("wheel");
+const wheelRotator = document.getElementById("wheelRotator");
 const revealOverlay = document.getElementById("revealOverlay");
 const resultName = document.getElementById("resultName");
 const countdownText = document.getElementById("countdownText");
@@ -159,24 +160,40 @@ function buildWheelLabels() {
   context.fill();
 
   const shell = wheel.closest(".wheel-shell");
-  shell.querySelectorAll(".wheel-label").forEach(label => label.remove());
+  const rotator = wheel.closest(".wheel-rotator");
+  rotator.querySelectorAll(".wheel-label").forEach(label => label.remove());
   const visibleWidth = shell.clientWidth || shell.getBoundingClientRect().width;
   const labelRadius = visibleWidth > 0
-    ? Math.max(100, visibleWidth * 0.38)
+    ? visibleWidth * 0.39
     : 138;
   participantNames.forEach((name, index) => {
     const label = document.createElement("span");
     label.className = "wheel-label";
     label.textContent = name;
     const angle = -90 + (index + 0.5) * segment;
+    const radians = angle * Math.PI / 180;
+    const x = visibleWidth / 2 + Math.cos(radians) * labelRadius;
+    const y = visibleWidth / 2 + Math.sin(radians) * labelRadius;
+    label.style.left = `${x}px`;
+    label.style.top = `${y}px`;
+    label.style.marginLeft = "-26px";
+    label.style.marginTop = "-8px";
     label.style.transform =
-      `rotate(${angle}deg) translateY(${-labelRadius}px) rotate(${-angle}deg)`;
-    shell.appendChild(label);
+      `translate(0, 0) rotate(${angle + 90}deg)`;
+    rotator.appendChild(label);
   });
 }
 
 function staticSessionLocked() {
   return staticCompleted.length >= participantNames.length;
+}
+
+function resetWheelForNextParticipant() {
+  wheelRotator.style.transition = "none";
+  wheelRotator.style.transform = "rotate(0deg)";
+  void wheelRotator.offsetWidth;
+  wheelRotator.style.transition =
+    "transform 4.9s cubic-bezier(.12,.65,.12,1)";
 }
 
 function showOnly(panel) {
@@ -248,6 +265,7 @@ continueButton.addEventListener("click", async () => {
     }
     currentParticipant = participant;
     welcomeText.textContent = `¡Hola, ${participant}!`;
+    resetWheelForNextParticipant();
     entryPanel.classList.add("hidden");
     drawPanel.classList.remove("hidden");
     requestAnimationFrame(buildWheelLabels);
@@ -269,6 +287,7 @@ continueButton.addEventListener("click", async () => {
 
     currentParticipant = participant;
     welcomeText.textContent = `¡Hola, ${participant}!`;
+    resetWheelForNextParticipant();
     entryPanel.classList.add("hidden");
     drawPanel.classList.remove("hidden");
     requestAnimationFrame(buildWheelLabels);
@@ -298,7 +317,8 @@ spinButton.addEventListener("click", async () => {
   underwaterMusic.play().catch(() => {});
 
   const rotations = 5 * 360;
-  wheel.style.transform = `rotate(${rotations}deg)`;
+  wheelRotator.style.transition = "transform 4.9s cubic-bezier(.12,.65,.12,1)";
+  wheelRotator.style.transform = `rotate(${rotations}deg)`;
 
   await new Promise(resolve => setTimeout(resolve, 4900));
 
@@ -313,7 +333,7 @@ spinButton.addEventListener("click", async () => {
       const targetIndex = participantNames.indexOf(assignment.assigned_to);
       const segment = 360 / participantNames.length;
       const finalRotation = rotations + (360 - ((targetIndex + 0.5) * segment));
-      wheel.style.transform = `rotate(${finalRotation}deg)`;
+      wheelRotator.style.transform = `rotate(${finalRotation}deg)`;
       await new Promise(resolve => setTimeout(resolve, 600));
       await reveal(assignment.assigned_to);
       backgroundMusic.volume = 0.24;
@@ -339,7 +359,7 @@ spinButton.addEventListener("click", async () => {
     if (!data || !data.ok) throw new Error(data?.message || "No se pudo completar el sorteo.");
 
     const finalRotation = rotations + (360 - participantNames.indexOf(data.assigned) * (360 / participantNames.length));
-    wheel.style.transform = `rotate(${finalRotation}deg)`;
+    wheelRotator.style.transform = `rotate(${finalRotation}deg)`;
     await new Promise(resolve => setTimeout(resolve, 600));
 
     await reveal(data.assigned);
@@ -360,7 +380,6 @@ spinButton.addEventListener("click", async () => {
     isSpinning = false;
     spinButton.disabled = false;
     wheel.closest(".wheel-shell").classList.remove("spinning");
-    wheel.style.transform = "rotate(0deg)";
     underwaterMusic.pause();
     underwaterMusic.volume = 0;
     backgroundMusic.volume = 0.24;

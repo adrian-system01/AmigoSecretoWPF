@@ -34,6 +34,27 @@ let currentParticipant = null;
 let isSpinning = false;
 let staticAssignments = [];
 let staticCompleted = [];
+const originalAssignments = {
+  LILIANA: "FABIANA",
+  ELMER: "YOVANA",
+  JUNIOR: "CINTHIA",
+  YENIFER: "ELMER",
+  ELISANDRO: "YENIFER",
+  ADRIAN: "ANIEL",
+  ANTHONY: "DYLAN",
+  ANGELINE: "LILIANA",
+  YOVANA: "YANINA",
+  VIANCA: "JESUS",
+  CINTHIA: "ADRIAN",
+  FABIANA: "VIANCA",
+  ANIEL: "ANGELINE",
+  NICSA: "NICOLAS",
+  ANGEL: "ANTHONY",
+  JESUS: "ANGEL",
+  YANINA: "ELISANDRO",
+  DYLAN: "NICSA",
+  NICOLAS: "JUNIOR"
+};
 const wheelLabels = [];
 const wheelSound = new Audio("./assets/wheel-spin.wav");
 const resultSound = new Audio("./assets/result-chime.wav");
@@ -75,16 +96,18 @@ function mulberry32(seed) {
 }
 
 function buildStaticAssignments() {
-  const stored = localStorage.getItem(`secretAssignments:${sessionId}`);
-  if (stored) {
+  if (localStorage.getItem(`secretCustomDraw:${sessionId}`) === "1") {
+    const stored = localStorage.getItem(`secretAssignments:${sessionId}`);
     try {
-      staticAssignments = JSON.parse(stored);
+      if (stored) staticAssignments = JSON.parse(stored);
     } catch {}
   }
 
   if (!Array.isArray(staticAssignments) || staticAssignments.length !== participantNames.length) {
-    const seed = Number(localStorage.getItem(`secretSeed:${sessionId}`)) || Date.now();
-    buildStaticAssignmentsForSeed(seed);
+    staticAssignments = participantNames.map(participant => ({
+      participant,
+      assigned_to: originalAssignments[participant]
+    }));
   }
 
   try {
@@ -552,7 +575,9 @@ async function runAdminAction(functionName) {
     if (functionName === "new_draw_session") {
       localStorage.removeItem(`secretAssignments:${sessionId}`);
       localStorage.removeItem(`secretSeed:${sessionId}`);
-      buildStaticAssignments();
+      localStorage.setItem(`secretCustomDraw:${sessionId}`, "1");
+      const seed = Date.now();
+      buildStaticAssignmentsForSeed(seed);
     }
     adminModal.classList.add("hidden");
     showOnly(entryPanel);

@@ -87,6 +87,7 @@ public partial class MainWindow : Window
     {
         StartSnowfall();
         StartBackgroundMusic();
+        UpdateResponsiveLayout();
 
         try
         {
@@ -117,6 +118,83 @@ public partial class MainWindow : Window
             MessageBox.Show("No se pudo cargar la sesión. No se ha iniciado un sorteo nuevo.\n\n" + ex.Message,
                 "Error de sesión", MessageBoxButton.OK, MessageBoxImage.Error);
             Close();
+        }
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateResponsiveLayout();
+    }
+
+    private void UpdateResponsiveLayout()
+    {
+        bool isCompact = ActualWidth < 700 || ActualHeight < 720;
+
+        ContentGrid.Margin = isCompact
+            ? new Thickness(18, 14, 18, 14)
+            : new Thickness(48, 28, 48, 28);
+
+        EntryPanel.Width = isCompact
+            ? Math.Max(280, ActualWidth - 36)
+            : 560;
+        EntryTitleText.FontSize = isCompact ? 31 : 46;
+        EntrySubtitleText.FontSize = isCompact ? 31 : 46;
+
+        RevealCard.Width = isCompact
+            ? Math.Max(280, ActualWidth - 32)
+            : 480;
+        RevealCard.Padding = isCompact
+            ? new Thickness(22, 24, 22, 24)
+            : new Thickness(38, 35, 38, 35);
+        ResultName.FontSize = isCompact ? 28 : 38;
+
+        if (isCompact)
+        {
+            DrawPanel.ColumnDefinitions.Clear();
+            DrawPanel.RowDefinitions[0].Height = GridLength.Auto;
+            DrawPanel.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
+
+            SpinControlsPanel.SetValue(Grid.ColumnProperty, 0);
+            SpinControlsPanel.SetValue(Grid.RowProperty, 0);
+            SpinControlsPanel.Margin = new Thickness(0, 0, 0, 8);
+            SpinControlsPanel.HorizontalAlignment = HorizontalAlignment.Center;
+            SpinControlsPanel.Width = Math.Max(280, ActualWidth - 36);
+            WelcomeText.FontSize = 28;
+            SpinButton.MinWidth = 220;
+
+            WheelPanel.SetValue(Grid.ColumnProperty, 0);
+            WheelPanel.SetValue(Grid.RowProperty, 1);
+            WheelPanel.Width = 360;
+            WheelPanel.Height = 390;
+            WheelShell.Width = 320;
+            WheelShell.Height = 320;
+            WheelShell.CornerRadius = new CornerRadius(160);
+            WheelCanvas.LayoutTransform = new ScaleTransform(0.76, 0.76);
+        }
+        else
+        {
+            if (DrawPanel.ColumnDefinitions.Count == 0)
+            {
+                DrawPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.05, GridUnitType.Star) });
+                DrawPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+            }
+
+            SpinControlsPanel.SetValue(Grid.ColumnProperty, 0);
+            SpinControlsPanel.SetValue(Grid.RowProperty, 0);
+            SpinControlsPanel.Margin = new Thickness(10, 0, 0, 0);
+            SpinControlsPanel.HorizontalAlignment = HorizontalAlignment.Left;
+            SpinControlsPanel.Width = double.NaN;
+            WelcomeText.FontSize = 38;
+            SpinButton.MinWidth = 230;
+
+            WheelPanel.SetValue(Grid.ColumnProperty, 1);
+            WheelPanel.SetValue(Grid.RowProperty, 0);
+            WheelPanel.Width = 480;
+            WheelPanel.Height = 510;
+            WheelShell.Width = 438;
+            WheelShell.Height = 438;
+            WheelShell.CornerRadius = new CornerRadius(219);
+            WheelCanvas.LayoutTransform = null;
         }
     }
 

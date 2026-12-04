@@ -1,7 +1,7 @@
 <Window x:Class="AmigoSecretoWPF.AdminSetupWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Configurar administrador" Width="440" Height="430"
+        Title="Configurar administrador" Width="440" Height="430" MinWidth="360" MinHeight="420"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         Background="#FFFCFDFF" WindowStyle="SingleBorderWindow">
     <Grid Margin="30">

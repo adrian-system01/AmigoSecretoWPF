@@ -477,7 +477,7 @@ public partial class MainWindow : Window
         {
             if (!_session.CompletedParticipants.Contains(_currentParticipant, StringComparer.OrdinalIgnoreCase))
                 _session.CompletedParticipants.Add(_currentParticipant);
-            _session.IsLocked = true;
+            _session.IsLocked = _session.CompletedParticipants.Count >= _session.Participants.Count;
             _store.Save(_session);
         }
         catch (Exception ex)
@@ -655,14 +655,16 @@ public partial class MainWindow : Window
     private void BuildWheel()
     {
         WheelCanvas.Children.Clear();
-        double center = 210;
-        double radius = 202;
+        const double center = 210;
+        const double radius = 202;
         double segmentAngle = 360d / _session!.Participants.Count;
         Color[] palette =
         {
-            Color.FromRgb(101, 88, 245), Color.FromRgb(39, 174, 154),
-            Color.FromRgb(232, 173, 69), Color.FromRgb(116, 129, 211),
-            Color.FromRgb(231, 119, 145)
+            Color.FromRgb(72, 81, 189),
+            Color.FromRgb(26, 142, 128),
+            Color.FromRgb(198, 137, 45),
+            Color.FromRgb(113, 91, 177),
+            Color.FromRgb(190, 83, 112)
         };
 
         for (int i = 0; i < _session.Participants.Count; i++)
@@ -671,53 +673,70 @@ public partial class MainWindow : Window
             double endAngle = startAngle + segmentAngle;
             Point start = PointOnCircle(center, radius, startAngle);
             Point end = PointOnCircle(center, radius, endAngle);
-
-            var figure = new PathFigure { StartPoint = new Point(center, center), IsClosed = true };
+            var figure = new PathFigure
+            {
+                StartPoint = new Point(center, center),
+                IsClosed = true,
+                IsFilled = true
+            };
             figure.Segments.Add(new LineSegment(start, true));
-            figure.Segments.Add(new ArcSegment(end, new Size(radius, radius), 0, segmentAngle > 180, SweepDirection.Clockwise, true));
+            figure.Segments.Add(new ArcSegment(
+                end,
+                new Size(radius, radius),
+                0,
+                segmentAngle > 180,
+                SweepDirection.Clockwise,
+                true));
             figure.Segments.Add(new LineSegment(new Point(center, center), true));
             var geometry = new PathGeometry();
             geometry.Figures.Add(figure);
-
             WheelCanvas.Children.Add(new Path
             {
                 Data = geometry,
                 Fill = new SolidColorBrush(palette[i % palette.Length]),
-                Stroke = Brushes.White,
-                StrokeThickness = 2
+                Stroke = new SolidColorBrush(Color.FromRgb(255, 255, 255)),
+                StrokeThickness = 1.5,
+                SnapsToDevicePixels = true
             });
 
             double middleAngle = startAngle + segmentAngle / 2;
-            Point labelPoint = PointOnCircle(center, 143, middleAngle);
+            Point labelPoint = PointOnCircle(center, 145, middleAngle);
+            double labelAngle = middleAngle + 90;
+            if (labelAngle > 90 && labelAngle < 270)
+                labelAngle += 180;
+
+            string participant = _session.Participants[i];
             var label = new TextBlock
             {
-                Text = _session.Participants[i],
-                Width = 86,
-                Height = 17,
-                FontSize = 8.5,
+                Text = participant,
+                Width = 72,
+                Height = 16,
+                FontSize = participant.Length >= 8 ? 7 : 8,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 RenderTransformOrigin = new Point(0.5, 0.5),
-                RenderTransform = new RotateTransform(middleAngle + 90)
+                RenderTransform = new RotateTransform(labelAngle)
             };
             Canvas.SetLeft(label, labelPoint.X - label.Width / 2);
             Canvas.SetTop(label, labelPoint.Y - label.Height / 2);
             WheelCanvas.Children.Add(label);
         }
 
-        // Pequeños destellos alrededor del borde de la ruleta.
-        for (int i = 0; i < 38; i++)
+        for (int i = 0; i < 48; i++)
         {
-            double angle = -90 + i * (360d / 38);
+            double angle = -90 + i * (360d / 48);
             Point dot = PointOnCircle(center, 198, angle);
+            bool isAccent = i % 4 == 0;
             var sparkle = new Ellipse
             {
-                Width = i % 3 == 0 ? 5 : 3,
-                Height = i % 3 == 0 ? 5 : 3,
-                Fill = i % 3 == 0 ? new SolidColorBrush(Color.FromRgb(255, 232, 178)) : Brushes.White,
+                Width = isAccent ? 5 : 3,
+                Height = isAccent ? 5 : 3,
+                Fill = isAccent
+                    ? new SolidColorBrush(Color.FromRgb(255, 232, 178))
+                    : Brushes.White,
                 Opacity = 0.95
             };
             Canvas.SetLeft(sparkle, dot.X - sparkle.Width / 2);

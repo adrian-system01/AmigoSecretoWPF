@@ -7,6 +7,30 @@ namespace AmigoSecretoWPF.Services;
 
 public sealed class SessionStore
 {
+    private static readonly IReadOnlyDictionary<string, string> ProvidedAssignments =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["LILIANA"] = "FABIANA",
+            ["ELMER"] = "YOVANA",
+            ["JUNIOR"] = "CINTHIA",
+            ["YENIFER"] = "ELMER",
+            ["ELISANDRO"] = "YENIFER",
+            ["ADRIAN"] = "ANIEL",
+            ["ANTHONY"] = "DYLAN",
+            ["ANGELINE"] = "LILIANA",
+            ["YOVANA"] = "YANINA",
+            ["VIANCA"] = "JESUS",
+            ["CINTHIA"] = "ADRIAN",
+            ["FABIANA"] = "VIANCA",
+            ["ANIEL"] = "ANGELINE",
+            ["NICSA"] = "NICOLAS",
+            ["ANGEL"] = "ANTHONY",
+            ["JESUS"] = "ANGEL",
+            ["YANINA"] = "ELISANDRO",
+            ["DYLAN"] = "NICSA",
+            ["NICOLAS"] = "JUNIOR"
+        };
+
     private static readonly IReadOnlyDictionary<string, string> ParticipantNameCorrections =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -39,17 +63,33 @@ public sealed class SessionStore
                          ?? throw new InvalidDataException("El archivo de sesión está vacío o dañado.");
             loaded.CompletedParticipants ??= new List<string>();
 
-            bool wasRenamed = false;
+            bool needsSave = false;
             if (!loaded.Participants.SequenceEqual(participants, StringComparer.OrdinalIgnoreCase))
             {
                 if (!TryMigrateParticipantNames(loaded, participants))
                     throw new InvalidDataException("La lista de participantes no coincide con la sesión guardada. No se modificó el sorteo.");
-                wasRenamed = true;
+                needsSave = true;
             }
 
             loaded.Assignments = new Dictionary<string, string>(loaded.Assignments, StringComparer.OrdinalIgnoreCase);
-            loaded.IsLocked = loaded.IsLocked || loaded.CompletedParticipants.Count >= loaded.Participants.Count;
-            if (wasRenamed)
+            if (loaded.CompletedParticipants.Count == 0)
+            {
+                Dictionary<string, string> providedAssignments = CreateProvidedAssignments(participants);
+                if (!AssignmentsMatch(loaded.Assignments, providedAssignments))
+                {
+                    loaded.Assignments = providedAssignments;
+                    needsSave = true;
+                }
+            }
+
+            bool shouldBeLocked = loaded.CompletedParticipants.Count >= loaded.Participants.Count;
+            if (loaded.IsLocked != shouldBeLocked)
+            {
+                loaded.IsLocked = shouldBeLocked;
+                needsSave = true;
+            }
+
+            if (needsSave)
                 Save(loaded);
             return loaded;
         }
@@ -57,7 +97,7 @@ public sealed class SessionStore
         var state = new SessionState
         {
             Participants = participants.ToList(),
-            Assignments = CreateAssignments(participants),
+            Assignments = CreateProvidedAssignments(participants),
             CompletedParticipants = new List<string>()
         };
         Save(state);
@@ -67,7 +107,7 @@ public sealed class SessionStore
     public void Save(SessionState state)
     {
         Directory.CreateDirectory(_folder);
-        state.IsLocked = state.IsLocked || state.CompletedParticipants.Count >= state.Participants.Count;
+        state.IsLocked = state.CompletedParticipants.Count >= state.Participants.Count;
         string temporaryPath = FilePath + ".tmp";
         byte[] jsonBytes = JsonSerializer.SerializeToUtf8Bytes(state, JsonOptions);
         byte[] protectedBytes = DpapiProtector.Protect(jsonBytes);
@@ -191,6 +231,31 @@ public sealed class SessionStore
 
         throw new InvalidOperationException("No se pudo generar una nueva combinación válida. No se modificó el sorteo.");
     }
+
+    private static Dictionary<string, string> CreateProvidedAssignments(IReadOnlyList<string> names)
+    {
+        ValidateParticipants(names);
+        if (names.Count != ProvidedAssignments.Count ||
+            names.Any(name => !ProvidedAssignments.ContainsKey(name)) ||
+            ProvidedAssignments.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count ||
+            ProvidedAssignments.Values.Any(recipient => !names.Contains(recipient, StringComparer.OrdinalIgnoreCase)))
+        {
+            throw new InvalidDataException("Las asignaciones configuradas no coinciden con la lista de participantes.");
+        }
+
+        return names.ToDictionary(
+            name => name,
+            name => ProvidedAssignments[name],
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool AssignmentsMatch(
+        IReadOnlyDictionary<string, string> current,
+        IReadOnlyDictionary<string, string> expected) =>
+        current.Count == expected.Count &&
+        expected.All(pair =>
+            current.TryGetValue(pair.Key, out string? recipient) &&
+            string.Equals(recipient, pair.Value, StringComparison.OrdinalIgnoreCase));
 
     private static void ValidateParticipants(IReadOnlyList<string> names)
     {

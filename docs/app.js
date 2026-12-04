@@ -115,15 +115,48 @@ function buildStaticAssignmentsForSeed(seed) {
 }
 
 function buildWheelLabels() {
-  wheel.innerHTML = "";
+  const context = wheel.getContext("2d");
+  const center = wheel.width / 2;
+  const radius = 202;
+  const segment = 360 / participantNames.length;
+  const palette = ["#6558F5", "#27AE9A", "#E8AD45", "#7481D3", "#E77791"];
+
+  context.clearRect(0, 0, wheel.width, wheel.height);
+
   participantNames.forEach((name, index) => {
-    const label = document.createElement("span");
-    label.className = "wheel-label";
-    const angle = index * (360 / participantNames.length) - 90;
-    label.textContent = name;
-    label.style.transform = `rotate(${angle}deg) translateY(-158px) rotate(${-angle}deg)`;
-    wheel.appendChild(label);
+    const start = (-90 + index * segment) * Math.PI / 180;
+    const end = (-90 + (index + 1) * segment) * Math.PI / 180;
+
+    context.beginPath();
+    context.moveTo(center, center);
+    context.arc(center, center, radius, start, end);
+    context.closePath();
+    context.fillStyle = palette[index % palette.length];
+    context.fill();
+    context.strokeStyle = "#FFFFFF";
+    context.lineWidth = 2;
+    context.stroke();
+
+    const middle = (-90 + (index + 0.5) * segment) * Math.PI / 180;
+    const labelRadius = 142;
+    context.save();
+    context.translate(
+      center + Math.cos(middle) * labelRadius,
+      center + Math.sin(middle) * labelRadius
+    );
+    context.rotate(middle + Math.PI / 2);
+    context.fillStyle = "#FFFFFF";
+    context.font = "800 9px Segoe UI, Arial";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(name, 0, 0, 82);
+    context.restore();
   });
+
+  context.beginPath();
+  context.arc(center, center, 13, 0, Math.PI * 2);
+  context.fillStyle = "#FFFFFF";
+  context.fill();
 }
 
 function staticSessionLocked() {

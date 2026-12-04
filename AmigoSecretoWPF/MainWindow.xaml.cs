@@ -325,7 +325,7 @@ public partial class MainWindow : Window
             Color.FromRgb(112, 178, 232)
         };
 
-        for (int i = 0; i < 22; i++)
+        for (int i = 0; i < 14; i++)
         {
             double size = Random.Shared.Next(12, 22);
             var snowflake = new TextBlock
@@ -338,8 +338,7 @@ public partial class MainWindow : Window
                 Opacity = Random.Shared.Next(30, 56) / 100d,
                 Width = size + 8,
                 Height = size + 8,
-                TextAlignment = TextAlignment.Center,
-                RenderTransformOrigin = new Point(0.5, 0.5)
+                TextAlignment = TextAlignment.Center
             };
             double x = Random.Shared.NextDouble() * Math.Max(0, canvasWidth - snowflake.Width);
             Canvas.SetLeft(snowflake, x);
@@ -351,32 +350,21 @@ public partial class MainWindow : Window
                 canvasHeight + size,
                 TimeSpan.FromSeconds(6.5 + Random.Shared.NextDouble() * 3.5))
             {
-                BeginTime = TimeSpan.FromSeconds(Random.Shared.NextDouble() * 3),
                 RepeatBehavior = RepeatBehavior.Forever
             };
             snowflake.BeginAnimation(Canvas.TopProperty, fall);
 
-            double swayDistance = Random.Shared.Next(14, 33) * (Random.Shared.Next(2) == 0 ? -1 : 1);
+            double swayDistance = Random.Shared.Next(8, 21) * (Random.Shared.Next(2) == 0 ? -1 : 1);
             var sway = new DoubleAnimation(
                 x,
                 Math.Clamp(x + swayDistance, 0, canvasWidth - snowflake.Width),
-                TimeSpan.FromSeconds(2.2 + Random.Shared.NextDouble() * 1.8))
+                TimeSpan.FromSeconds(3.2 + Random.Shared.NextDouble() * 1.8))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
             };
             snowflake.BeginAnimation(Canvas.LeftProperty, sway);
-
-            var rotation = new RotateTransform(Random.Shared.Next(0, 360));
-            snowflake.RenderTransform = rotation;
-            rotation.BeginAnimation(
-                RotateTransform.AngleProperty,
-                new DoubleAnimation(rotation.Angle, rotation.Angle + 360,
-                    TimeSpan.FromSeconds(3.2 + Random.Shared.NextDouble() * 3.2))
-                {
-                    RepeatBehavior = RepeatBehavior.Forever
-                });
         }
     }
 

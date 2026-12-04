@@ -33,7 +33,9 @@ La sesión y las asignaciones de la aplicación WPF se guardan en:
 
 El archivo se protege con DPAPI de Windows para la cuenta actual. Así, cerrar y volver a abrir la aplicación no reinicia el sorteo y los participantes que ya completaron su turno no pueden volver a entrar desde la interfaz normal.
 
-**Importante:** la aplicación WPF guarda el estado localmente en una PC. La versión web de `docs/` también guarda el progreso en el almacenamiento local de cada navegador. Ninguna de las dos está conectada actualmente a una base de datos compartida, por lo que sus estados no se sincronizan entre dispositivos. El archivo SQL de Supabase requiere configuración del proyecto y no activa por sí solo esa conexión.
+**Importante:** la aplicación WPF guarda el estado localmente en una PC. La versión web de `docs/` comparte el estado de los giros mediante Supabase; para habilitarla, ejecuta `docs/supabase.sql` en el SQL Editor del proyecto configurado en `docs/config.js`. Después, el administrador crea la sesión y la contraseña desde **MODO ADMINISTRADOR**. No configures una clave `service_role` en el sitio web.
+
+Los giros web que ya estaban guardados en un teléfono solo se pueden importar cuando esa misma persona vuelva a abrir la página actual desde el mismo navegador y almacenamiento local. Los dispositivos que no regresen no pueden recuperar su progreso local desde Supabase.
 
 ## Participantes incluidos
 

@@ -186,7 +186,27 @@ begin
     return jsonb_build_object('ok', false, 'message', 'La sesión ya fue configurada.');
   end if;
 
-  participant_pins := public.generate_participant_pins(names);
+  participant_pins := jsonb_build_object(
+    'LILIANA', '58427',
+    'ELMER', '19368',
+    'JUNIOR', '74291',
+    'YENIFER', '35604',
+    'ELISANDRO', '82915',
+    'ADRIAN', '46732',
+    'ANTHONY', '61598',
+    'ANGELINE', '20874',
+    'CINTHYA', '93156',
+    'BIANCA', '37420',
+    'CINTHIA', '85631',
+    'FABIANA', '49027',
+    'ANIEL', '16285',
+    'NICSA', '70349',
+    'ANGEL', '52816',
+    'JESUS', '29473',
+    'YANINA', '64802',
+    'DYLAN', '31759',
+    'NICOLAS', '97524'
+  );
 
   for i in 1..array_length(names, 1) loop
     assignments := assignments || jsonb_build_object(
@@ -403,6 +423,54 @@ begin
 end;
 $$;
 
+create or replace function public.sync_completed_participant(
+  p_session_id text,
+  p_name text,
+  p_pin text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  session_row public.secret_sessions%rowtype;
+begin
+  select * into session_row
+  from public.secret_sessions
+  where id = p_session_id
+  for update;
+
+  if session_row.id is null then
+    return jsonb_build_object('ok', false, 'message', 'La sesión todavía no está configurada.');
+  end if;
+
+  if p_name is null or not (p_name = any(session_row.participants)) then
+    return jsonb_build_object('ok', false, 'message', 'Participante no válido.');
+  end if;
+
+  if (session_row.participant_pins->>p_name) is distinct from p_pin then
+    return jsonb_build_object('ok', false, 'message', 'PIN incorrecto al sincronizar el progreso.');
+  end if;
+
+  if p_name = any(session_row.completed) then
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if session_row.is_locked then
+    return jsonb_build_object('ok', false, 'message', 'La sesión ya está cerrada.');
+  end if;
+
+  update public.secret_sessions
+  set completed = array_append(completed, p_name),
+      is_locked = cardinality(array_append(completed, p_name)) >= cardinality(participants),
+      updated_at = now()
+  where id = p_session_id;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 create or replace function public.get_admin_status(p_session_id text, p_password text)
 returns jsonb
 language plpgsql
@@ -499,6 +567,39 @@ begin
 end;
 $$;
 
+create or replace function public.change_admin_password(
+  p_session_id text,
+  p_old_password text,
+  p_new_password text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  row secret_sessions%rowtype;
+begin
+  if coalesce(length(p_new_password), 0) < 8 then
+    return jsonb_build_object('ok', false, 'message', 'La contraseña debe tener al menos 8 caracteres.');
+  end if;
+
+  select * into row from secret_sessions where id = p_session_id for update;
+  if row.id is null
+     or p_old_password is null
+     or not (row.password_hash = crypt(p_old_password, row.password_hash)) then
+    return jsonb_build_object('ok', false, 'message', 'Contraseña actual incorrecta.');
+  end if;
+
+  update secret_sessions
+  set password_hash = crypt(p_new_password, gen_salt('bf')),
+      updated_at = now()
+  where id = p_session_id;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 create or replace function public.new_draw_session(p_session_id text, p_password text)
 returns jsonb
 language plpgsql
@@ -517,7 +618,7 @@ declare
   i integer;
   j integer;
   temporary text;
-  offset integer;
+  assignment_offset integer;
 begin
   select * into row from secret_sessions where id = p_session_id;
   if row.id is null
@@ -533,12 +634,12 @@ begin
     names[j] := temporary;
   end loop;
 
-  offset := 1 + floor(random() * 18)::integer;
+  assignment_offset := 1 + floor(random() * 18)::integer;
   participant_pins := public.generate_participant_pins(names);
   for i in 1..19 loop
     assignments := assignments || jsonb_build_object(
       'participant', names[i],
-      'assigned_to', names[1 + ((i - 1 + offset) % 19)]
+      'assigned_to', names[1 + ((i - 1 + assignment_offset) % 19)]
     );
   end loop;
 
@@ -561,18 +662,22 @@ revoke all on function public.generate_participant_pins(text[]) from public, ano
 revoke all on function public.validate_participant_pin(text,text,text) from public, anon, authenticated;
 revoke all on function public.check_participant(text,text,text) from public, anon, authenticated;
 revoke all on function public.enter_participant(text,text,text) from public, anon, authenticated;
+revoke all on function public.sync_completed_participant(text,text,text) from public, anon, authenticated;
 revoke all on function public.get_admin_status(text,text) from public;
 revoke all on function public.reset_session(text,text) from public;
 revoke all on function public.reset_participant(text,text,text) from public;
+revoke all on function public.change_admin_password(text,text,text) from public;
 revoke all on function public.new_draw_session(text,text) from public;
 
 grant execute on function public.get_session_status(text) to anon, authenticated;
 grant execute on function public.setup_session(text,text) to anon, authenticated;
 grant execute on function public.check_participant(text,text,text) to anon, authenticated;
 grant execute on function public.enter_participant(text,text,text) to anon, authenticated;
+grant execute on function public.sync_completed_participant(text,text,text) to anon, authenticated;
 grant execute on function public.get_admin_status(text,text) to anon, authenticated;
 grant execute on function public.reset_session(text,text) to anon, authenticated;
 grant execute on function public.reset_participant(text,text,text) to anon, authenticated;
+grant execute on function public.change_admin_password(text,text,text) to anon, authenticated;
 grant execute on function public.new_draw_session(text,text) to anon, authenticated;
 
 notify pgrst, 'reload schema';

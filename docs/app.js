@@ -31,13 +31,42 @@ const adminPassword = document.getElementById("adminPassword");
 const assignmentList = document.getElementById("assignmentList");
 const completedCount = document.getElementById("completedCount");
 
-const sessionId = new URLSearchParams(location.search).get("session") || "navidad";
+const supabaseConfig = window.SUPABASE_CONFIG || {};
+const supabaseUrl = String(supabaseConfig.url || "").replace(/\/+$/, "");
+const supabaseAnonKey = String(supabaseConfig.anonKey || "");
+const sessionId = new URLSearchParams(location.search).get("session") || "navidad-2026-reingreso";
 let currentParticipant = null;
 let currentPin = null;
 let isSpinning = false;
+let sessionExists = false;
+let adminPasswordValue = "";
 let adminAssignments = [];
-let staticAssignments = [];
 let staticCompleted = [];
+let adminRefreshTimer = null;
+let adminRefreshInProgress = false;
+
+async function supabaseRpc(functionName, parameters) {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error("Falta configurar la URL o la clave pública de Supabase.");
+  }
+
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${functionName}`, {
+    method: "POST",
+    headers: {
+      apikey: supabaseAnonKey,
+      Authorization: `Bearer ${supabaseAnonKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(parameters)
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload && payload.message
+      ? payload.message
+      : `Supabase respondió ${response.status} al llamar ${functionName}.`);
+  }
+  return payload;
+}
 const participantPins = Object.freeze({
   LILIANA: "58427",
   ELMER: "19368",
@@ -58,27 +87,6 @@ const participantPins = Object.freeze({
   YANINA: "64802",
   DYLAN: "31759",
   NICOLAS: "97524"
-});
-const originalAssignments = Object.freeze({
-  LILIANA: "FABIANA",
-  ELMER: "CINTHYA",
-  JUNIOR: "CINTHIA",
-  YENIFER: "ELMER",
-  ELISANDRO: "YENIFER",
-  ADRIAN: "ANIEL",
-  ANTHONY: "DYLAN",
-  ANGELINE: "LILIANA",
-  CINTHYA: "YANINA",
-  BIANCA: "JESUS",
-  CINTHIA: "ADRIAN",
-  FABIANA: "BIANCA",
-  ANIEL: "ANGELINE",
-  NICSA: "NICOLAS",
-  ANGEL: "ANTHONY",
-  JESUS: "ANGEL",
-  YANINA: "ELISANDRO",
-  DYLAN: "NICSA",
-  NICOLAS: "JUNIOR"
 });
 const wheelSound = new Audio("./assets/wheel-spin.wav");
 const resultSound = new Audio("./assets/result-chime.wav");
@@ -218,13 +226,15 @@ function readStoredArray(key) {
 
 function buildStaticAssignments() {
   const completedKey = `secretCompletedWithPin:${sessionId}`;
-  staticAssignments = participantNames.map(participant => ({
-    participant,
-    assigned_to: originalAssignments[participant]
-  }));
 
   const renamedParticipants = { YOVANA: "CINTHYA", VIANCA: "BIANCA" };
-  const storedParticipants = readStoredArray(completedKey);
+  const legacySessionKeys = sessionId === "navidad-2026-reingreso"
+    ? ["secretCompletedWithPin:navidad"]
+    : [];
+  const storedParticipants = [
+    ...readStoredArray(completedKey),
+    ...legacySessionKeys.flatMap(readStoredArray)
+  ];
   staticCompleted = [...new Set(
     storedParticipants
       .map(name => renamedParticipants[name] || name)
@@ -238,8 +248,24 @@ function buildStaticAssignments() {
   buildWheelLabels();
 }
 
-function staticSessionLocked() {
-  return staticCompleted.length >= participantNames.length;
+async function syncLocalCompletions() {
+  const migrationKey = `secretCloudMigration:${sessionId}`;
+  if (localStorage.getItem(migrationKey) === "done") return;
+
+  for (const participant of staticCompleted) {
+    const result = await supabaseRpc("sync_completed_participant", {
+      p_session_id: sessionId,
+      p_name: participant,
+      p_pin: participantPins[participant]
+    });
+    if (!result || !result.ok) {
+      throw new Error(result && result.message
+        ? result.message
+        : `No se pudo sincronizar el estado de ${participant}.`);
+    }
+  }
+
+  localStorage.setItem(migrationKey, "done");
 }
 
 function showOnly(panel) {
@@ -252,13 +278,33 @@ function setEntryMessage(message, error = false) {
   entryMessage.classList.toggle("error", error);
 }
 
-function initialize() {
+async function initialize() {
   buildStaticAssignments();
-  showOnly(staticSessionLocked() ? finishedPanel : entryPanel);
-  if (!staticSessionLocked()) nameInput.focus();
+  showOnly(entryPanel);
+  try {
+    let status = await supabaseRpc("get_session_status", { p_session_id: sessionId });
+    sessionExists = sessionExists || Boolean(status && status.exists);
+    if (!sessionExists) {
+      setEntryMessage("El administrador debe configurar esta sesión desde MODO ADMINISTRADOR.");
+      nameInput.focus();
+      return;
+    }
+    if (status.is_locked) {
+      localStorage.setItem(`secretCloudMigration:${sessionId}`, "done");
+      showOnly(finishedPanel);
+      return;
+    }
+
+    await syncLocalCompletions();
+    status = await supabaseRpc("get_session_status", { p_session_id: sessionId });
+    showOnly(status.is_locked ? finishedPanel : entryPanel);
+    if (!status.is_locked) nameInput.focus();
+  } catch (error) {
+    setEntryMessage(`No se pudo consultar la base compartida: ${error.message}`, true);
+  }
 }
 
-continueButton.addEventListener("click", () => {
+continueButton.addEventListener("click", async () => {
   const name = nameInput.value.trim();
   const enteredPin = pinInput.value.trim();
   const participant = participantNames.find(
@@ -282,17 +328,22 @@ continueButton.addEventListener("click", () => {
     return;
   }
 
-  if (participantPins[participant] !== enteredPin) {
-    setEntryMessage("PIN incorrecto. Pídele el código al administrador.", true);
-    pinInput.value = "";
-    pinInput.focus();
-    return;
-  }
-
-  if (staticCompleted.includes(participant)) {
-    setEntryMessage("Este participante ya descubrió su amigo secreto.", true);
-    nameInput.value = "";
-    pinInput.value = "";
+  try {
+    const validation = await supabaseRpc("check_participant", {
+      p_session_id: sessionId,
+      p_name: participant,
+      p_pin: enteredPin
+    });
+    if (!validation || !validation.allowed) {
+      setEntryMessage(validation && validation.message
+        ? validation.message
+        : "No se pudo validar al participante.", true);
+      pinInput.value = "";
+      pinInput.focus();
+      return;
+    }
+  } catch (error) {
+    setEntryMessage(`No se pudo validar con la base compartida: ${error.message}`, true);
     return;
   }
 
@@ -333,10 +384,21 @@ spinButton.addEventListener("click", async () => {
   await new Promise(resolve => setTimeout(resolve, 4900));
 
   try {
-    const assignment = staticAssignments.find(
-      item => item.participant === currentParticipant
-    );
-    if (!assignment) throw new Error("No se encontró la asignación del participante.");
+    const entered = await supabaseRpc("enter_participant", {
+      p_session_id: sessionId,
+      p_name: currentParticipant,
+      p_pin: currentPin
+    });
+    if (!entered || !entered.ok) {
+      throw new Error(entered && entered.message
+        ? entered.message
+        : "No se pudo registrar el giro.");
+    }
+
+    const assignedTo = entered.assigned;
+    if (!participantNames.includes(assignedTo)) {
+      throw new Error("La base compartida devolvió una asignación no válida.");
+    }
 
     staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
     localStorage.setItem(
@@ -344,15 +406,15 @@ spinButton.addEventListener("click", async () => {
       JSON.stringify(staticCompleted)
     );
 
-    const targetIndex = participantNames.indexOf(assignment.assigned_to);
+    const targetIndex = participantNames.indexOf(assignedTo);
     const segment = 360 / participantNames.length;
     const finalRotation = rotations + (360 - ((targetIndex + 0.5) * segment));
     wheelRotator.style.transform = `rotate(${finalRotation}deg)`;
     await new Promise(resolve => setTimeout(resolve, 600));
 
-    await reveal(assignment.assigned_to);
+    await reveal(assignedTo);
 
-    if (staticSessionLocked()) {
+    if (entered.is_locked) {
       showOnly(finishedPanel);
     } else {
       drawPanel.classList.add("hidden");
@@ -362,7 +424,7 @@ spinButton.addEventListener("click", async () => {
       nameInput.focus();
     }
   } catch (error) {
-    spinHint.textContent = "No se pudo guardar el resultado.";
+    spinHint.textContent = `No se pudo guardar el resultado: ${error.message}`;
     console.error(error);
   } finally {
     isSpinning = false;
@@ -402,13 +464,17 @@ document.getElementById("adminButton").addEventListener("click", () => {
   adminStatus.classList.add("hidden");
   adminPassword.value = "";
   adminModal.querySelector("#adminLogin h2").textContent =
-    localStorage.getItem("secretAdminPassword")
+    sessionExists
       ? "Panel de administrador"
-      : "Crear contraseña de administrador";
+      : "Configurar sesión y contraseña";
 });
 
 document.getElementById("closeAdmin").addEventListener("click", () => {
   adminModal.classList.add("hidden");
+  if (adminRefreshTimer !== null) {
+    window.clearInterval(adminRefreshTimer);
+    adminRefreshTimer = null;
+  }
 });
 
 window.addEventListener("keydown", event => {
@@ -418,34 +484,78 @@ window.addEventListener("keydown", event => {
   }
 });
 
-document.getElementById("unlockButton").addEventListener("click", () => {
+document.getElementById("unlockButton").addEventListener("click", async () => {
   const password = adminPassword.value;
-  const savedPassword = localStorage.getItem("secretAdminPassword");
+  try {
+    if (!sessionExists) {
+      if (password.length < 8) {
+        alert("Crea una contraseña de administrador de al menos 8 caracteres.");
+        return;
+      }
 
-  if (!savedPassword) {
-    if (password.length < 8) {
-      alert("Crea una contraseña de administrador de al menos 8 caracteres.");
-      return;
+      const setup = await supabaseRpc("setup_session", {
+        p_session_id: sessionId,
+        p_password: password
+      });
+      if (!setup || !setup.ok) {
+        throw new Error(setup && setup.message
+          ? setup.message
+          : "No se pudo configurar la sesión.");
+      }
+      sessionExists = true;
     }
-    localStorage.setItem("secretAdminPassword", password);
-  } else if (password !== savedPassword) {
-    alert("Contraseña incorrecta.");
-    return;
-  }
 
-  renderAdminAssignments();
-  adminLogin.classList.add("hidden");
-  adminStatus.classList.remove("hidden");
+    adminPasswordValue = password;
+    await syncLocalCompletions();
+    const status = await refreshAdminAssignments();
+    if (!status.ok) {
+      adminPasswordValue = "";
+      throw new Error("Contraseña de administrador incorrecta.");
+    }
+
+    adminLogin.classList.add("hidden");
+    adminStatus.classList.remove("hidden");
+    startAdminRefresh();
+  } catch (error) {
+    alert(`No se pudo abrir el panel de administración: ${error.message}`);
+  }
 });
 
-function renderAdminAssignments() {
-  adminAssignments = staticAssignments.map(item => ({
-    ...item,
-    pin: participantPins[item.participant],
-    completed: staticCompleted.includes(item.participant)
-  }));
+async function refreshAdminAssignments() {
+  const status = await supabaseRpc("get_admin_status", {
+    p_session_id: sessionId,
+    p_password: adminPasswordValue
+  });
+  if (status && status.ok) renderAdminAssignments(status);
+  return status;
+}
+
+function startAdminRefresh() {
+  if (adminRefreshTimer !== null) window.clearInterval(adminRefreshTimer);
+  adminRefreshTimer = window.setInterval(async () => {
+    if (adminModal.classList.contains("hidden") ||
+        adminStatus.classList.contains("hidden") ||
+        adminRefreshInProgress) return;
+
+    adminRefreshInProgress = true;
+    try {
+      const status = await refreshAdminAssignments();
+      if (!status || !status.ok) {
+        throw new Error("No se pudo validar la sesión de administrador.");
+      }
+    } catch (error) {
+      completedCount.textContent = `Error al actualizar: ${error.message}`;
+      console.error("Could not refresh shared administrator status.", error);
+    } finally {
+      adminRefreshInProgress = false;
+    }
+  }, 10000);
+}
+
+function renderAdminAssignments(status) {
+  adminAssignments = status.assignments;
   completedCount.textContent =
-    `${staticCompleted.length} / ${participantNames.length} completados en este dispositivo`;
+    `${status.completed_count} / ${participantNames.length} completados en la base compartida`;
   assignmentList.innerHTML = adminAssignments.map((item, index) => `
     <div class="assignment-row">
       <strong>${index + 1}. ${item.participant}</strong>
@@ -460,20 +570,43 @@ function renderAdminAssignments() {
   `).join("");
 
   assignmentList.querySelectorAll(".participant-reset").forEach(button => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", async () => {
       const participant = button.dataset.participant;
-      if (!participant || !staticCompleted.includes(participant)) return;
+      if (!participant || !adminAssignments.some(
+        item => item.participant === participant && item.completed
+      )) return;
       if (!window.confirm(`¿Permitir que ${participant} vuelva a ingresar y vea la misma asignación?`)) return;
 
-      staticCompleted = staticCompleted.filter(name => name !== participant);
-      localStorage.setItem(`secretCompletedWithPin:${sessionId}`, JSON.stringify(staticCompleted));
-      renderAdminAssignments();
+      try {
+        const result = await supabaseRpc("reset_participant", {
+          p_session_id: sessionId,
+          p_password: adminPasswordValue,
+          p_name: participant
+        });
+        if (!result || !result.ok) {
+          throw new Error(result && result.message
+            ? result.message
+            : `No se pudo habilitar de nuevo a ${participant}.`);
+        }
+        staticCompleted = staticCompleted.filter(name => name !== participant);
+        localStorage.setItem(
+          `secretCompletedWithPin:${sessionId}`,
+          JSON.stringify(staticCompleted)
+        );
+        await refreshAdminAssignments();
+        showOnly(entryPanel);
+        nameInput.value = "";
+        pinInput.value = "";
+        setEntryMessage(`${participant} puede volver a ingresar con el mismo PIN.`, false);
+      } catch (error) {
+        alert(error.message);
+      }
     });
   });
 }
 
 document.getElementById("resetButton").addEventListener("click", async () => {
-  if (!await confirmAdminAction("¿Reiniciar el estado guardado en este dispositivo?")) return;
+  if (!await confirmAdminAction("¿Reiniciar los giros de todos los participantes en la base compartida?")) return;
   await runAdminAction("reset_session");
 });
 
@@ -496,13 +629,7 @@ document.getElementById("copyListButton").addEventListener("click", async () => 
   }
 });
 
-document.getElementById("changePasswordButton").addEventListener("click", () => {
-  const currentPassword = localStorage.getItem("secretAdminPassword");
-  if (currentPassword && adminPassword.value !== currentPassword) {
-    alert("Contraseña actual incorrecta.");
-    return;
-  }
-
+document.getElementById("changePasswordButton").addEventListener("click", async () => {
   const password = window.prompt("Nueva contraseña de administrador:");
   if (!password) return;
   if (password.length < 8) {
@@ -514,9 +641,23 @@ document.getElementById("changePasswordButton").addEventListener("click", () => 
     return;
   }
 
-  localStorage.setItem("secretAdminPassword", password);
-  adminPassword.value = password;
-  alert("Contraseña cambiada.");
+  try {
+    const result = await supabaseRpc("change_admin_password", {
+      p_session_id: sessionId,
+      p_old_password: adminPasswordValue,
+      p_new_password: password
+    });
+    if (!result || !result.ok) {
+      throw new Error(result && result.message
+        ? result.message
+        : "No se pudo cambiar la contraseña.");
+    }
+    adminPasswordValue = password;
+    adminPassword.value = password;
+    alert("Contraseña cambiada.");
+  } catch (error) {
+    alert(error.message);
+  }
 });
 
 async function confirmAdminAction(message) {
@@ -525,23 +666,36 @@ async function confirmAdminAction(message) {
 
 async function runAdminAction(functionName) {
   try {
+    let result;
     if (functionName === "reset_session") {
-      staticCompleted = [];
+      result = await supabaseRpc(functionName, {
+        p_session_id: sessionId,
+        p_password: adminPasswordValue
+      });
     } else {
       throw new Error(`Unknown administrator action: ${functionName}`);
     }
+    if (!result || !result.ok) {
+      throw new Error(result && result.message
+        ? result.message
+        : "No se pudo reiniciar la sesión.");
+    }
 
-    localStorage.setItem(
-      `secretCompletedWithPin:${sessionId}`,
-      JSON.stringify(staticCompleted)
-    );
-    adminModal.classList.add("hidden");
-    showOnly(entryPanel);
-    nameInput.value = "";
-    pinInput.value = "";
-    setEntryMessage("Se reinició el estado guardado en este dispositivo.", false);
+    if (functionName === "reset_session") {
+      staticCompleted = [];
+      localStorage.setItem(
+        `secretCompletedWithPin:${sessionId}`,
+        JSON.stringify(staticCompleted)
+      );
+      showOnly(entryPanel);
+      nameInput.value = "";
+      pinInput.value = "";
+      setEntryMessage("Se reiniciaron los giros en la base compartida.", false);
+    }
+
+    await refreshAdminAssignments();
   } catch (error) {
-    alert("No se pudo completar la acción.");
+    alert(`No se pudo completar la acción: ${error.message}`);
     console.error(error);
   }
 }

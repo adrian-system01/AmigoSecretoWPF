@@ -32,7 +32,7 @@
         <label for="pinInput">PIN PERSONAL DE 5 DÍGITOS</label>
         <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off">
         <button id="continueButton" type="button" class="primary">ENTRAR A LA EXPERIENCIA</button>
-        <p id="entryMessage" class="message">Pide tu PIN al administrador. El bloqueo se guarda en este dispositivo.</p>
+        <p id="entryMessage" class="message">Pide tu PIN al administrador. El progreso se comparte entre dispositivos.</p>
       </div>
       <p class="participants">19 PARTICIPANTES · 19 DESTINOS · CERO REPETICIONES</p>
     </section>
@@ -92,7 +92,7 @@
         <div id="assignmentList" class="assignment-list"></div>
         <div class="admin-actions">
           <button id="changePasswordButton" type="button" class="secondary">CAMBIAR CONTRASEÑA</button>
-          <button id="resetButton" type="button" class="secondary">REINICIAR ESTE DISPOSITIVO</button>
+          <button id="resetButton" type="button" class="secondary">REINICIAR TODOS LOS GIROS</button>
           <button id="copyListButton" type="button" class="secondary">COPIAR LISTA</button>
         </div>
       </div>
@@ -112,6 +112,7 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261204-reentry-audio-v2"></script>
+  <script src="./config.js?v=20261204-supabase-sync-v2"></script>
+  <script src="./app.js?v=20261204-supabase-sync-v2"></script>
 </body>
 </html>

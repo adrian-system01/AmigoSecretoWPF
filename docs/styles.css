@@ -165,25 +165,31 @@ input:focus { border-color: #6558f5; box-shadow: 0 0 0 3px rgba(101,88,245,.12);
   height: 100%;
   border-radius: 50%;
   transition: transform 4.9s cubic-bezier(.12,.65,.12,1);
-  background: conic-gradient(
-    #6558f5 0 18.947%, #27ae9a 18.947% 37.894%, #e8ad45 37.894% 56.842%,
-    #7481d3 56.842% 75.789%, #e77791 75.789% 94.737%, #6558f5 94.737%
-  );
+  background: conic-gradient(from -90deg,
+    #6558f5 0 5.263%, #27ae9a 5.263% 10.526%, #e8ad45 10.526% 15.789%,
+    #7481d3 15.789% 21.052%, #e77791 21.052% 26.315%, #6558f5 26.315% 31.578%,
+    #27ae9a 31.578% 36.841%, #e8ad45 36.841% 42.104%, #7481d3 42.104% 47.367%,
+    #e77791 47.367% 52.630%, #6558f5 52.630% 57.893%, #27ae9a 57.893% 63.156%,
+    #e8ad45 63.156% 68.419%, #7481d3 68.419% 73.682%, #e77791 73.682% 78.945%,
+    #6558f5 78.945% 84.208%, #27ae9a 84.208% 89.471%, #e8ad45 89.471% 94.734%,
+    #7481d3 94.734% 100%);
 }
 
-.wheel::before {
-  content: "JUNIOR   YENIFER   ELISANDRO   ADRIAN   ANTHONY   ANGELINE   YOVANA   VIANCA   CINTHIA";
+.wheel-label {
   position: absolute;
-  inset: 7%;
-  border-radius: 50%;
+  left: 50%;
+  top: 50%;
+  width: 82px;
+  height: 18px;
+  margin-left: -41px;
+  margin-top: -9px;
   color: white;
-  font-size: 12px;
+  font-size: 8px;
   font-weight: 800;
   text-align: center;
-  line-height: 1.4;
-  padding-top: 42%;
-  writing-mode: horizontal-tb;
-  transform: rotate(-12deg);
+  line-height: 18px;
+  transform-origin: 41px 9px;
+  pointer-events: none;
 }
 
 .wheel-center {

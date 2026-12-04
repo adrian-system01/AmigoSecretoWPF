@@ -33,6 +33,36 @@ let currentParticipant = null;
 let isSpinning = false;
 let staticAssignments = [];
 let staticCompleted = [];
+const wheelLabels = [];
+const wheelSound = new Audio("./assets/wheel-spin.wav");
+const resultSound = new Audio("./assets/result-chime.wav");
+const backgroundMusic = new Audio("./assets/holiday-music.wav");
+const underwaterMusic = new Audio("./assets/holiday-music-underwater.wav");
+backgroundMusic.loop = true;
+underwaterMusic.loop = true;
+backgroundMusic.volume = 0.24;
+underwaterMusic.volume = 0;
+let musicStarted = false;
+
+function startMusic() {
+  if (musicStarted) return;
+  musicStarted = true;
+  backgroundMusic.play().catch(() => {});
+  underwaterMusic.play().catch(() => {});
+}
+
+function playWheelSound() {
+  wheelSound.currentTime = 0;
+  wheelSound.play().catch(() => {});
+}
+
+function playResultSound() {
+  resultSound.currentTime = 0;
+  resultSound.play().catch(() => {});
+}
+
+document.addEventListener("pointerdown", startMusic, { once: true });
+document.addEventListener("keydown", startMusic, { once: true });
 
 function mulberry32(seed) {
   return function () {
@@ -44,26 +74,56 @@ function mulberry32(seed) {
 }
 
 function buildStaticAssignments() {
-  const seed = 20261204;
-  const random = mulberry32(seed);
-  const participants = [...participantNames];
-
-  for (let i = participants.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [participants[i], participants[j]] = [participants[j], participants[i]];
+  const stored = localStorage.getItem(`secretAssignments:${sessionId}`);
+  if (stored) {
+    try {
+      staticAssignments = JSON.parse(stored);
+    } catch {}
   }
 
-  const offset = 1 + Math.floor(random() * (participants.length - 1));
-  staticAssignments = participants.map((participant, index) => ({
-    participant,
-    assigned_to: participants[(index + offset) % participants.length]
-  }));
+  if (!Array.isArray(staticAssignments) || staticAssignments.length !== participantNames.length) {
+    const seed = Number(localStorage.getItem(`secretSeed:${sessionId}`)) || Date.now();
+    buildStaticAssignmentsForSeed(seed);
+  }
 
   try {
     staticCompleted = JSON.parse(localStorage.getItem(`secretCompleted:${sessionId}`) || "[]");
   } catch {
     staticCompleted = [];
   }
+  buildWheelLabels();
+}
+
+function buildStaticAssignmentsForSeed(seed) {
+  const random = mulberry32(seed);
+  const recipients = [...participantNames];
+
+  do {
+    for (let i = recipients.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [recipients[i], recipients[j]] = [recipients[j], recipients[i]];
+    }
+  } while (participantNames.some((name, index) => recipients[index] === name));
+
+  staticAssignments = participantNames.map((participant, index) => ({
+    participant,
+    assigned_to: recipients[index]
+  }));
+  localStorage.setItem(`secretAssignments:${sessionId}`, JSON.stringify(staticAssignments));
+  localStorage.setItem(`secretSeed:${sessionId}`, String(seed));
+  buildWheelLabels();
+}
+
+function buildWheelLabels() {
+  wheel.innerHTML = "";
+  participantNames.forEach((name, index) => {
+    const label = document.createElement("span");
+    label.className = "wheel-label";
+    const angle = index * (360 / participantNames.length) - 90;
+    label.textContent = name;
+    label.style.transform = `rotate(${angle}deg) translateY(-158px) rotate(${-angle}deg)`;
+    wheel.appendChild(label);
+  });
 }
 
 function staticSessionLocked() {
@@ -177,6 +237,10 @@ spinButton.addEventListener("click", async () => {
   isSpinning = true;
   spinButton.disabled = true;
   spinHint.textContent = "La suerte está en movimiento...";
+  playWheelSound();
+  startMusic();
+  backgroundMusic.volume = 0;
+  underwaterMusic.volume = 0.09;
 
   const rotations = 5 * 360;
   wheel.style.transform = `rotate(${rotations}deg)`;
@@ -192,10 +256,13 @@ spinButton.addEventListener("click", async () => {
       localStorage.setItem(`secretCompleted:${sessionId}`, JSON.stringify(staticCompleted));
 
       const targetIndex = participantNames.indexOf(assignment.assigned_to);
-      const finalRotation = rotations + (360 - targetIndex * (360 / participantNames.length));
+      const segment = 360 / participantNames.length;
+      const finalRotation = rotations + (360 - ((targetIndex + 0.5) * segment));
       wheel.style.transform = `rotate(${finalRotation}deg)`;
       await new Promise(resolve => setTimeout(resolve, 600));
       await reveal(assignment.assigned_to);
+      backgroundMusic.volume = 0.24;
+      underwaterMusic.volume = 0;
 
       if (staticSessionLocked()) {
         showOnly(finishedPanel);
@@ -245,6 +312,7 @@ spinButton.addEventListener("click", async () => {
 async function reveal(name) {
   resultName.textContent = name;
   revealOverlay.classList.remove("hidden");
+  playResultSound();
 
   for (let seconds = 20; seconds >= 1; seconds--) {
     countdownText.textContent = String(seconds).padStart(2, "0");
@@ -259,6 +327,13 @@ document.getElementById("adminButton").addEventListener("click", () => {
   adminLogin.classList.remove("hidden");
   adminStatus.classList.add("hidden");
   adminPassword.value = "";
+  if (!supabase && !localStorage.getItem("secretAdminPassword")) {
+    adminModal.querySelector("#adminLogin h2").textContent =
+      "Crear contraseña de administrador";
+  } else {
+    adminModal.querySelector("#adminLogin h2").textContent =
+      "Panel de administrador";
+  }
 });
 
 document.getElementById("closeAdmin").addEventListener("click", () => {
@@ -268,7 +343,14 @@ document.getElementById("closeAdmin").addEventListener("click", () => {
 document.getElementById("unlockButton").addEventListener("click", async () => {
   const password = adminPassword.value;
   if (!supabase) {
-    if (password !== "Navidad2026") {
+    const savedPassword = localStorage.getItem("secretAdminPassword");
+    if (!savedPassword) {
+      if (password.length < 8) {
+        alert("Crea una contraseña de administrador de al menos 8 caracteres.");
+        return;
+      }
+      localStorage.setItem("secretAdminPassword", password);
+    } else if (password !== savedPassword) {
       alert("Contraseña incorrecta.");
       return;
     }
@@ -329,12 +411,12 @@ async function confirmAdminAction(message) {
 
 async function runAdminAction(functionName) {
   if (!supabase) {
-    if (functionName === "reset_session") {
-      staticCompleted = [];
-      localStorage.removeItem(`secretCompleted:${sessionId}`);
-    } else {
-      staticCompleted = [];
-      localStorage.removeItem(`secretCompleted:${sessionId}`);
+    staticCompleted = [];
+    localStorage.removeItem(`secretCompleted:${sessionId}`);
+    if (functionName === "new_draw_session") {
+      localStorage.removeItem(`secretAssignments:${sessionId}`);
+      localStorage.removeItem(`secretSeed:${sessionId}`);
+      buildStaticAssignments();
     }
     adminModal.classList.add("hidden");
     showOnly(entryPanel);

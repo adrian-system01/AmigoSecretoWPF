@@ -200,17 +200,20 @@ input:focus { border-color: #6558f5; box-shadow: 0 0 0 3px rgba(101,88,245,.12);
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 82px;
-  height: 18px;
-  margin-left: -41px;
-  margin-top: -9px;
+  width: 90px;
+  height: 20px;
+  margin-left: -45px;
+  margin-top: -10px;
   color: white;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   text-align: center;
-  line-height: 18px;
+  line-height: 20px;
   transform-origin: 41px 9px;
   pointer-events: none;
+  z-index: 2;
+  text-shadow: 0 1px 3px rgba(0,0,0,.72), 0 0 2px rgba(0,0,0,.72);
+  white-space: nowrap;
 }
 
 .wheel-center {
@@ -364,20 +367,28 @@ footer {
 @keyframes popIn { from { opacity: 0; transform: scale(.82); } }
 
 @media (max-width: 700px) {
-  .app-shell { min-height: 100svh; padding: 14px 18px 12px; }
+  .app-shell { min-height: 100svh; padding: 8px 18px 8px; }
   .entry-panel { align-self: center; }
   .entry-panel h1, .entry-panel h2 { font-size: 31px; }
   .subtitle { margin-bottom: 8px; }
   .name-card { padding: 18px; border-radius: 18px; }
-  .draw-panel { grid-template-columns: 1fr; grid-template-rows: auto 1fr; min-height: 0; align-content: start; padding-top: 18px; }
+  .draw-panel {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+    min-height: 0;
+    align-content: start;
+    gap: 4px;
+    padding-top: 4px;
+  }
   .draw-copy { max-width: 100%; text-align: center; }
   .draw-copy .validated { margin: 0 auto 10px; }
-  .draw-copy h2 { font-size: 28px; }
-  .draw-description { margin: 8px auto 12px; max-width: 420px; }
-  .draw-copy .primary { min-width: 220px; margin-top: 8px; }
-  .draw-copy .hint { text-align: center; margin-top: 8px; }
-  .wheel-wrap { width: min(360px, 100%); max-height: 390px; }
-  .wheel-shell { width: 320px; height: 320px; }
+  .draw-copy h2 { font-size: 28px; margin-bottom: 2px; }
+  .draw-copy p { margin-bottom: 2px; }
+  .draw-description { margin: 4px auto 6px; max-width: 420px; }
+  .draw-copy .primary { min-width: 220px; margin-top: 6px; }
+  .draw-copy .hint { text-align: center; margin-top: 4px; }
+  .wheel-wrap { width: min(330px, 100%); height: 330px; max-height: 330px; aspect-ratio: 1; align-self: start; }
+  .wheel-shell { width: 300px; height: 300px; }
   footer span { display: none; }
   footer {
     justify-content: flex-end;

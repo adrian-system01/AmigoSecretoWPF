@@ -48,7 +48,7 @@ function startMusic() {
   if (musicStarted) return;
   musicStarted = true;
   backgroundMusic.play().catch(() => {});
-  underwaterMusic.play().catch(() => {});
+  underwaterMusic.load();
 }
 
 function playWheelSound() {
@@ -157,6 +157,22 @@ function buildWheelLabels() {
   context.arc(center, center, 13, 0, Math.PI * 2);
   context.fillStyle = "#FFFFFF";
   context.fill();
+
+  const shell = wheel.closest(".wheel-shell");
+  shell.querySelectorAll(".wheel-label").forEach(label => label.remove());
+  const visibleWidth = shell.clientWidth || shell.getBoundingClientRect().width;
+  const labelRadius = visibleWidth > 0
+    ? Math.max(100, visibleWidth * 0.38)
+    : 138;
+  participantNames.forEach((name, index) => {
+    const label = document.createElement("span");
+    label.className = "wheel-label";
+    label.textContent = name;
+    const angle = -90 + (index + 0.5) * segment;
+    label.style.transform =
+      `rotate(${angle}deg) translateY(${-labelRadius}px) rotate(${-angle}deg)`;
+    shell.appendChild(label);
+  });
 }
 
 function staticSessionLocked() {
@@ -234,6 +250,7 @@ continueButton.addEventListener("click", async () => {
     welcomeText.textContent = `¡Hola, ${participant}!`;
     entryPanel.classList.add("hidden");
     drawPanel.classList.remove("hidden");
+    requestAnimationFrame(buildWheelLabels);
     return;
   }
 
@@ -254,6 +271,7 @@ continueButton.addEventListener("click", async () => {
     welcomeText.textContent = `¡Hola, ${participant}!`;
     entryPanel.classList.add("hidden");
     drawPanel.classList.remove("hidden");
+    requestAnimationFrame(buildWheelLabels);
   } catch (error) {
     setEntryMessage("No se pudo validar tu nombre. Intenta nuevamente.", true);
     console.error(error);
@@ -277,6 +295,7 @@ spinButton.addEventListener("click", async () => {
   wheel.closest(".wheel-shell").classList.add("spinning");
   backgroundMusic.volume = 0;
   underwaterMusic.volume = 0.09;
+  underwaterMusic.play().catch(() => {});
 
   const rotations = 5 * 360;
   wheel.style.transform = `rotate(${rotations}deg)`;
@@ -340,7 +359,11 @@ spinButton.addEventListener("click", async () => {
   } finally {
     isSpinning = false;
     spinButton.disabled = false;
+    wheel.closest(".wheel-shell").classList.remove("spinning");
     wheel.style.transform = "rotate(0deg)";
+    underwaterMusic.pause();
+    underwaterMusic.volume = 0;
+    backgroundMusic.volume = 0.24;
     currentParticipant = null;
   }
 });

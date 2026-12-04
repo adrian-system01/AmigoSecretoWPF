@@ -169,7 +169,7 @@ public partial class MainWindow : Window
             WheelShell.Width = 320;
             WheelShell.Height = 320;
             WheelShell.CornerRadius = new CornerRadius(160);
-            WheelCanvas.LayoutTransform = new ScaleTransform(0.76, 0.76);
+            WheelFace.LayoutTransform = new ScaleTransform(0.76, 0.76);
         }
         else
         {
@@ -194,7 +194,7 @@ public partial class MainWindow : Window
             WheelShell.Width = 438;
             WheelShell.Height = 438;
             WheelShell.CornerRadius = new CornerRadius(219);
-            WheelCanvas.LayoutTransform = null;
+            WheelFace.LayoutTransform = null;
         }
     }
 
@@ -655,6 +655,7 @@ public partial class MainWindow : Window
     private void BuildWheel()
     {
         WheelCanvas.Children.Clear();
+        WheelLabelsCanvas.Children.Clear();
         const double center = 210;
         const double radius = 202;
         double segmentAngle = 360d / _session!.Participants.Count;
@@ -709,20 +710,19 @@ public partial class MainWindow : Window
             var label = new TextBlock
             {
                 Text = participant,
-                Width = 72,
-                Height = 16,
-                FontSize = participant.Length >= 8 ? 7 : 8,
+                Width = 50,
+                Height = 14,
+                FontSize = participant.Length >= 8 ? 6.5 : 7.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,
                 TextAlignment = TextAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
                 RenderTransformOrigin = new Point(0.5, 0.5),
                 RenderTransform = new RotateTransform(labelAngle)
             };
             Canvas.SetLeft(label, labelPoint.X - label.Width / 2);
             Canvas.SetTop(label, labelPoint.Y - label.Height / 2);
-            WheelCanvas.Children.Add(label);
+            WheelLabelsCanvas.Children.Add(label);
         }
 
         for (int i = 0; i < 48; i++)

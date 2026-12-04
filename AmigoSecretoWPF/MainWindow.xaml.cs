@@ -701,7 +701,7 @@ public partial class MainWindow : Window
             });
 
             double middleAngle = startAngle + segmentAngle / 2;
-            Point labelPoint = PointOnCircle(center, 145, middleAngle);
+            Point labelPoint = PointOnCircle(center, 148, middleAngle);
             double labelAngle = middleAngle + 90;
             if (labelAngle > 90 && labelAngle < 270)
                 labelAngle += 180;
@@ -710,9 +710,9 @@ public partial class MainWindow : Window
             var label = new TextBlock
             {
                 Text = participant,
-                Width = 50,
-                Height = 14,
-                FontSize = participant.Length >= 8 ? 6.5 : 7.5,
+                Width = 58,
+                Height = 16,
+                FontSize = participant.Length >= 8 ? 7.6 : 8.4,
                 FontWeight = FontWeights.Bold,
                 Foreground = Brushes.White,
                 TextAlignment = TextAlignment.Center,

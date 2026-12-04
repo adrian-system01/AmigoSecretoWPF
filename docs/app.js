@@ -4,8 +4,6 @@ const participantNames = [
   "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
 ];
 
-const config = window.SUPABASE_CONFIG || {};
-const setupPanel = document.getElementById("setupPanel");
 const entryPanel = document.getElementById("entryPanel");
 const drawPanel = document.getElementById("drawPanel");
 const finishedPanel = document.getElementById("finishedPanel");
@@ -28,16 +26,56 @@ const adminStatus = document.getElementById("adminStatus");
 const adminPassword = document.getElementById("adminPassword");
 const assignmentList = document.getElementById("assignmentList");
 const completedCount = document.getElementById("completedCount");
-const setupPassword = document.getElementById("setupPassword");
-const setupButton = document.getElementById("setupButton");
-const setupMessage = document.getElementById("setupMessage");
 
 const sessionId = new URLSearchParams(location.search).get("session") || "navidad";
-let supabaseClient = null;
 let currentParticipant = null;
 let currentPin = null;
 let isSpinning = false;
 let adminAssignments = [];
+let staticAssignments = [];
+let staticCompleted = [];
+const participantPins = Object.freeze({
+  LILIANA: "58427",
+  ELMER: "19368",
+  JUNIOR: "74291",
+  YENIFER: "35604",
+  ELISANDRO: "82915",
+  ADRIAN: "46732",
+  ANTHONY: "61598",
+  ANGELINE: "20874",
+  YOVANA: "93156",
+  VIANCA: "37420",
+  CINTHIA: "85631",
+  FABIANA: "49027",
+  ANIEL: "16285",
+  NICSA: "70349",
+  ANGEL: "52816",
+  JESUS: "29473",
+  YANINA: "64802",
+  DYLAN: "31759",
+  NICOLAS: "97524"
+});
+const originalAssignments = Object.freeze({
+  LILIANA: "FABIANA",
+  ELMER: "YOVANA",
+  JUNIOR: "CINTHIA",
+  YENIFER: "ELMER",
+  ELISANDRO: "YENIFER",
+  ADRIAN: "ANIEL",
+  ANTHONY: "DYLAN",
+  ANGELINE: "LILIANA",
+  YOVANA: "YANINA",
+  VIANCA: "JESUS",
+  CINTHIA: "ADRIAN",
+  FABIANA: "VIANCA",
+  ANIEL: "ANGELINE",
+  NICSA: "NICOLAS",
+  ANGEL: "ANTHONY",
+  JESUS: "ANGEL",
+  YANINA: "ELISANDRO",
+  DYLAN: "NICSA",
+  NICOLAS: "JUNIOR"
+});
 const wheelSound = new Audio("./assets/wheel-spin.wav");
 const resultSound = new Audio("./assets/result-chime.wav");
 const backgroundMusic = new Audio("./assets/holiday-music.wav");
@@ -122,8 +160,39 @@ function resetWheelForNextParticipant() {
     "transform 4.9s cubic-bezier(.12,.65,.12,1)";
 }
 
+function readStoredArray(key) {
+  const stored = localStorage.getItem(key);
+  if (!stored) return [];
+
+  try {
+    const value = JSON.parse(stored);
+    return Array.isArray(value) ? value : [];
+  } catch (error) {
+    console.warn(`Ignoring invalid saved data for ${key}.`, error);
+    return [];
+  }
+}
+
+function buildStaticAssignments() {
+  const completedKey = `secretCompleted:${sessionId}`;
+  staticAssignments = participantNames.map(participant => ({
+    participant,
+    assigned_to: originalAssignments[participant]
+  }));
+
+  staticCompleted = [...new Set(
+    readStoredArray(completedKey).filter(name => participantNames.includes(name))
+  )];
+
+  buildWheelLabels();
+}
+
+function staticSessionLocked() {
+  return staticCompleted.length >= participantNames.length;
+}
+
 function showOnly(panel) {
-  [entryPanel, drawPanel, finishedPanel, setupPanel].forEach(item => item.classList.add("hidden"));
+  [entryPanel, drawPanel, finishedPanel].forEach(item => item.classList.add("hidden"));
   panel.classList.remove("hidden");
 }
 
@@ -132,56 +201,13 @@ function setEntryMessage(message, error = false) {
   entryMessage.classList.toggle("error", error);
 }
 
-function configured() {
-  return Boolean(config.url && config.anonKey);
+function initialize() {
+  buildStaticAssignments();
+  showOnly(staticSessionLocked() ? finishedPanel : entryPanel);
+  if (!staticSessionLocked()) nameInput.focus();
 }
 
-async function initialize() {
-  if (!window.supabase?.createClient) {
-    showOnly(setupPanel);
-    setupMessage.textContent =
-      "No se pudo cargar la biblioteca de Supabase. Revisa tu conexión a internet e inténtalo de nuevo.";
-    setupMessage.classList.add("error");
-    return;
-  }
-
-  if (!configured()) {
-    showOnly(setupPanel);
-    setupMessage.textContent =
-      "Configura Supabase para validar los PIN personales de forma segura.";
-    setupMessage.classList.add("error");
-    return;
-  }
-
-  supabaseClient = window.supabase.createClient(config.url, config.anonKey);
-
-  try {
-    const { data, error } = await supabaseClient.rpc("get_session_status", {
-      p_session_id: sessionId
-    });
-    if (error) throw error;
-
-    if (!data || !data.exists) {
-      showOnly(setupPanel);
-      return;
-    }
-
-    if (data.is_locked) {
-      showOnly(finishedPanel);
-    } else {
-      showOnly(entryPanel);
-      nameInput.focus();
-    }
-  } catch (error) {
-    showOnly(setupPanel);
-    setupMessage.textContent =
-      "No se pudo conectar con Supabase. Revisa la configuración y ejecuta docs/supabase.sql.";
-    setupMessage.classList.add("error");
-    console.error(error);
-  }
-}
-
-continueButton.addEventListener("click", async () => {
+continueButton.addEventListener("click", () => {
   const name = nameInput.value.trim();
   const enteredPin = pinInput.value.trim();
   const participant = participantNames.find(
@@ -200,45 +226,28 @@ continueButton.addEventListener("click", async () => {
     return;
   }
 
-  if (!supabaseClient) {
-    showOnly(setupPanel);
-    setupMessage.textContent = "Configura Supabase para validar los PIN personales.";
-    setupMessage.classList.add("error");
+  if (participantPins[participant] !== enteredPin) {
+    setEntryMessage("PIN incorrecto. Pídele el código al administrador.", true);
+    pinInput.value = "";
+    pinInput.focus();
     return;
   }
 
-  continueButton.disabled = true;
-  try {
-    const { data, error } = await supabaseClient.rpc("check_participant", {
-      p_session_id: sessionId,
-      p_name: participant,
-      p_pin: enteredPin
-    });
-    if (error) throw error;
-    if (!data?.allowed) {
-      setEntryMessage(data?.message || "No se pudo validar el PIN.", true);
-      pinInput.value = "";
-      pinInput.focus();
-      return;
-    }
-
-    currentParticipant = participant;
-    currentPin = enteredPin;
-    welcomeText.textContent = `¡Hola, ${participant}!`;
-    resetWheelForNextParticipant();
-    entryPanel.classList.add("hidden");
-    drawPanel.classList.remove("hidden");
+  if (staticCompleted.includes(participant)) {
+    setEntryMessage("Este participante ya descubrió su amigo secreto.", true);
+    nameInput.value = "";
     pinInput.value = "";
-    requestAnimationFrame(buildWheelLabels);
-  } catch (error) {
-    setEntryMessage(
-      "No se pudo validar. Revisa la conexión y ejecuta la versión actual de docs/supabase.sql.",
-      true
-    );
-    console.error(error);
-  } finally {
-    continueButton.disabled = false;
+    return;
   }
+
+  currentParticipant = participant;
+  currentPin = enteredPin;
+  welcomeText.textContent = `¡Hola, ${participant}!`;
+  resetWheelForNextParticipant();
+  entryPanel.classList.add("hidden");
+  drawPanel.classList.remove("hidden");
+  pinInput.value = "";
+  requestAnimationFrame(buildWheelLabels);
 });
 
 nameInput.addEventListener("keydown", event => {
@@ -249,7 +258,7 @@ pinInput.addEventListener("keydown", event => {
 });
 
 spinButton.addEventListener("click", async () => {
-  if (isSpinning || !currentParticipant || !currentPin || !supabaseClient) return;
+  if (isSpinning || !currentParticipant || !currentPin) return;
 
   isSpinning = true;
   spinButton.disabled = true;
@@ -268,21 +277,26 @@ spinButton.addEventListener("click", async () => {
   await new Promise(resolve => setTimeout(resolve, 4900));
 
   try {
-    const { data, error } = await supabaseClient.rpc("enter_participant", {
-      p_session_id: sessionId,
-      p_name: currentParticipant,
-      p_pin: currentPin
-    });
-    if (error) throw error;
-    if (!data || !data.ok) throw new Error(data?.message || "No se pudo completar el sorteo.");
+    const assignment = staticAssignments.find(
+      item => item.participant === currentParticipant
+    );
+    if (!assignment) throw new Error("No se encontró la asignación del participante.");
 
-    const finalRotation = rotations + (360 - participantNames.indexOf(data.assigned) * (360 / participantNames.length));
+    staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
+    localStorage.setItem(
+      `secretCompleted:${sessionId}`,
+      JSON.stringify(staticCompleted)
+    );
+
+    const targetIndex = participantNames.indexOf(assignment.assigned_to);
+    const segment = 360 / participantNames.length;
+    const finalRotation = rotations + (360 - ((targetIndex + 0.5) * segment));
     wheelRotator.style.transform = `rotate(${finalRotation}deg)`;
     await new Promise(resolve => setTimeout(resolve, 600));
 
-    await reveal(data.assigned);
+    await reveal(assignment.assigned_to);
 
-    if (data.is_locked) {
+    if (staticSessionLocked()) {
       showOnly(finishedPanel);
     } else {
       drawPanel.classList.add("hidden");
@@ -327,18 +341,14 @@ async function reveal(name) {
 }
 
 document.getElementById("adminButton").addEventListener("click", () => {
-  if (!supabaseClient) {
-    showOnly(setupPanel);
-    setupMessage.textContent = "Configura Supabase para administrar los PIN personales.";
-    setupMessage.classList.add("error");
-    return;
-  }
-
   adminModal.classList.remove("hidden");
   adminLogin.classList.remove("hidden");
   adminStatus.classList.add("hidden");
   adminPassword.value = "";
-  adminModal.querySelector("#adminLogin h2").textContent = "Panel de administrador";
+  adminModal.querySelector("#adminLogin h2").textContent =
+    localStorage.getItem("secretAdminPassword")
+      ? "Panel de administrador"
+      : "Crear contraseña de administrador";
 });
 
 document.getElementById("closeAdmin").addEventListener("click", () => {
@@ -352,61 +362,43 @@ window.addEventListener("keydown", event => {
   }
 });
 
-document.getElementById("unlockButton").addEventListener("click", async () => {
+document.getElementById("unlockButton").addEventListener("click", () => {
   const password = adminPassword.value;
-  if (!supabaseClient) {
-    showOnly(setupPanel);
-    setupMessage.textContent = "Configura Supabase para abrir el panel de administrador.";
-    setupMessage.classList.add("error");
+  const savedPassword = localStorage.getItem("secretAdminPassword");
+
+  if (!savedPassword) {
+    if (password.length < 8) {
+      alert("Crea una contraseña de administrador de al menos 8 caracteres.");
+      return;
+    }
+    localStorage.setItem("secretAdminPassword", password);
+  } else if (password !== savedPassword) {
+    alert("Contraseña incorrecta.");
     return;
   }
 
-  try {
-    const { data, error } = await supabaseClient.rpc("get_admin_status", {
-      p_session_id: sessionId,
-      p_password: password
-    });
-    if (error) throw error;
-    if (!data || !data.ok) {
-      alert(
-        "No se encontró un sorteo configurado o la contraseña no coincide. " +
-        "Usa la contraseña elegida al crear el sorteo."
-      );
-      return;
-    }
-
-    completedCount.textContent = `${data.completed_count} / ${participantNames.length} completados`;
-    if (!Array.isArray(data.assignments)
-      || data.assignments.length !== participantNames.length
-      || data.assignments.some(item => !/^[0-9]{5}$/.test(item.pin))) {
-      throw new Error("Faltan los PIN del sorteo. Ejecuta la versión actual de docs/supabase.sql.");
-    }
-
-    adminAssignments = data.assignments;
-    assignmentList.innerHTML = adminAssignments.map((item, index) => `
-      <div class="assignment-row">
-        <strong>${index + 1}. ${item.participant}</strong>
-        <span>${item.assigned_to}</span>
-        <span class="pin-code">${item.pin}</span>
-        <span>${item.completed ? "Completado" : "Pendiente"}</span>
-      </div>
-    `).join("");
-    adminLogin.classList.add("hidden");
-    adminStatus.classList.remove("hidden");
-  } catch (error) {
-    alert("No se pudo abrir el panel.");
-    console.error(error);
-  }
+  adminAssignments = staticAssignments.map(item => ({
+    ...item,
+    pin: participantPins[item.participant],
+    completed: staticCompleted.includes(item.participant)
+  }));
+  completedCount.textContent =
+    `${staticCompleted.length} / ${participantNames.length} completados en este dispositivo`;
+  assignmentList.innerHTML = adminAssignments.map((item, index) => `
+    <div class="assignment-row">
+      <strong>${index + 1}. ${item.participant}</strong>
+      <span>${item.assigned_to}</span>
+      <span class="pin-code">${item.pin}</span>
+      <span>${item.completed ? "Completado" : "Pendiente"}</span>
+    </div>
+  `).join("");
+  adminLogin.classList.add("hidden");
+  adminStatus.classList.remove("hidden");
 });
 
 document.getElementById("resetButton").addEventListener("click", async () => {
-  if (!await confirmAdminAction("¿Reiniciar los participantes?")) return;
+  if (!await confirmAdminAction("¿Reiniciar el estado guardado en este dispositivo?")) return;
   await runAdminAction("reset_session");
-});
-
-document.getElementById("newDrawButton").addEventListener("click", async () => {
-  if (!await confirmAdminAction("¿Crear un nuevo sorteo?")) return;
-  await runAdminAction("new_draw_session");
 });
 
 document.getElementById("copyListButton").addEventListener("click", async () => {
@@ -429,7 +421,26 @@ document.getElementById("copyListButton").addEventListener("click", async () => 
 });
 
 document.getElementById("changePasswordButton").addEventListener("click", () => {
-  alert("El cambio de contraseña no está disponible. Configúralo en Supabase.");
+  const currentPassword = localStorage.getItem("secretAdminPassword");
+  if (currentPassword && adminPassword.value !== currentPassword) {
+    alert("Contraseña actual incorrecta.");
+    return;
+  }
+
+  const password = window.prompt("Nueva contraseña de administrador:");
+  if (!password) return;
+  if (password.length < 8) {
+    alert("La contraseña debe tener al menos 8 caracteres.");
+    return;
+  }
+  if (window.prompt("Confirma la nueva contraseña:") !== password) {
+    alert("Las contraseñas no coinciden.");
+    return;
+  }
+
+  localStorage.setItem("secretAdminPassword", password);
+  adminPassword.value = password;
+  alert("Contraseña cambiada.");
 });
 
 async function confirmAdminAction(message) {
@@ -437,23 +448,22 @@ async function confirmAdminAction(message) {
 }
 
 async function runAdminAction(functionName) {
-  if (!supabaseClient) {
-    alert("Configura Supabase para administrar este sorteo.");
-    return;
-  }
-
   try {
-    const { data, error } = await supabaseClient.rpc(functionName, {
-      p_session_id: sessionId,
-      p_password: adminPassword.value
-    });
-    if (error) throw error;
-    if (!data || !data.ok) throw new Error("Acción denegada.");
+    if (functionName === "reset_session") {
+      staticCompleted = [];
+    } else {
+      throw new Error(`Unknown administrator action: ${functionName}`);
+    }
+
+    localStorage.setItem(
+      `secretCompleted:${sessionId}`,
+      JSON.stringify(staticCompleted)
+    );
     adminModal.classList.add("hidden");
     showOnly(entryPanel);
     nameInput.value = "";
     pinInput.value = "";
-    setEntryMessage("El sorteo fue reiniciado.", false);
+    setEntryMessage("Se reinició el estado guardado en este dispositivo.", false);
   } catch (error) {
     alert("No se pudo completar la acción.");
     console.error(error);
@@ -599,38 +609,3 @@ function createRevealBurst(particleCount = 110, lifeDecay = 0.34) {
 
 startSnowfall();
 initialize();
-
-setupButton?.addEventListener("click", async () => {
-  if (!supabaseClient) {
-    setupMessage.textContent = "Configura primero Supabase en docs/config.js.";
-    setupMessage.classList.add("error");
-    return;
-  }
-
-  const password = setupPassword.value;
-  if (password.length < 8) {
-    setupMessage.textContent = "La contraseña debe tener al menos 8 caracteres.";
-    setupMessage.classList.add("error");
-    return;
-  }
-
-  setupButton.disabled = true;
-  try {
-    const { data, error } = await supabaseClient.rpc("setup_session", {
-      p_session_id: sessionId,
-      p_password: password
-    });
-    if (error) throw error;
-    if (!data?.ok) throw new Error(data?.message || "No se pudo crear el sorteo.");
-
-    setupMessage.textContent = "Sorteo creado correctamente.";
-    setupMessage.classList.remove("error");
-    showOnly(entryPanel);
-    nameInput.focus();
-  } catch (error) {
-    setupMessage.textContent = error.message || "No se pudo crear el sorteo.";
-    setupMessage.classList.add("error");
-  } finally {
-    setupButton.disabled = false;
-  }
-});

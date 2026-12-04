@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Amigo Secreto de Navidad</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261204-participant-pin">
+  <link rel="stylesheet" href="./styles.css?v=20261204-pin-codes">
 </head>
 <body>
   <canvas id="snowfallCanvas" aria-hidden="true"></canvas>
@@ -20,26 +20,7 @@
     <div class="glow glow-left"></div>
     <div class="glow glow-right"></div>
 
-    <section id="setupPanel" class="panel setup-panel">
-      <div class="eyebrow">CONFIGURACION</div>
-      <h1>La pagina esta casi lista</h1>
-      <p>Configura Supabase para validar los PIN personales y compartir el sorteo entre los celulares.</p>
-      <div class="setup-card">
-        <ol>
-          <li>Crea un proyecto gratuito en Supabase.</li>
-          <li>Abre SQL Editor y ejecuta <strong>docs/supabase.sql</strong>.</li>
-          <li>Edita <strong>docs/config.js</strong> con la URL y la clave publica.</li>
-          <li>Recarga la pagina y crea el sorteo con una contraseña nueva de administrador.</li>
-          <li>Abre el panel de administrador para ver y copiar los PIN personales.</li>
-        </ol>
-        <label for="setupPassword">CONTRASEÑA DE ADMINISTRADOR</label>
-        <input id="setupPassword" type="password" minlength="8" autocomplete="new-password">
-        <button id="setupButton" type="button" class="primary">CREAR EL SORTEO</button>
-        <p id="setupMessage" class="message"></p>
-      </div>
-    </section>
-
-    <section id="entryPanel" class="panel entry-panel hidden">
+    <section id="entryPanel" class="panel entry-panel">
       <div class="eyebrow">FIESTA DE AMIGO SECRETO</div>
       <h1>El secreto está</h1>
       <h2>por comenzar.</h2>
@@ -51,7 +32,7 @@
         <label for="pinInput">PIN PERSONAL DE 5 DÍGITOS</label>
         <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off">
         <button id="continueButton" type="button" class="primary">ENTRAR A LA EXPERIENCIA</button>
-        <p id="entryMessage" class="message">Cada participante podrá descubrir su resultado una sola vez.</p>
+        <p id="entryMessage" class="message">Pide tu PIN al administrador. El bloqueo se guarda en este dispositivo.</p>
       </div>
       <p class="participants">19 PARTICIPANTES · 19 DESTINOS · CERO REPETICIONES</p>
     </section>
@@ -111,8 +92,7 @@
         <div id="assignmentList" class="assignment-list"></div>
         <div class="admin-actions">
           <button id="changePasswordButton" type="button" class="secondary">CAMBIAR CONTRASEÑA</button>
-          <button id="resetButton" type="button" class="secondary">REINICIAR PARTICIPANTES</button>
-          <button id="newDrawButton" type="button" class="secondary">NUEVO SORTEO</button>
+          <button id="resetButton" type="button" class="secondary">REINICIAR ESTE DISPOSITIVO</button>
           <button id="copyListButton" type="button" class="secondary">COPIAR LISTA</button>
         </div>
       </div>
@@ -132,8 +112,6 @@
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
-  <script src="./config.js?v=20261204-participant-pin"></script>
-  <script src="./app.js?v=20261204-participant-pin"></script>
+  <script src="./app.js?v=20261204-pin-codes"></script>
 </body>
 </html>

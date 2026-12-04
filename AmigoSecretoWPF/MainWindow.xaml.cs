@@ -427,9 +427,19 @@ public partial class MainWindow : Window
         if (_session is null || _currentParticipant is null || _isSpinning)
             return;
 
-        if (!_session.Assignments.TryGetValue(_currentParticipant, out string? assignedName))
+        if (!_session.Assignments.TryGetValue(_currentParticipant, out string? assignedName) ||
+            string.IsNullOrWhiteSpace(assignedName))
         {
             MessageBox.Show("No se encontró la asignación de este participante.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        int targetIndex = _session.Participants.FindIndex(
+            participant => string.Equals(participant, assignedName, StringComparison.OrdinalIgnoreCase));
+        if (targetIndex < 0)
+        {
+            MessageBox.Show("La asignación no corresponde a ningún participante de la ruleta.", "Error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
@@ -439,7 +449,6 @@ public partial class MainWindow : Window
         SetMusicUnderwater(true);
         await FocusWheelForSpinAsync();
 
-        int targetIndex = _session.Participants.IndexOf(assignedName);
         double segmentAngle = 360d / _session.Participants.Count;
         double finalAngle = (5 * 360d) + 360d - ((targetIndex + 0.5) * segmentAngle);
 
@@ -461,15 +470,23 @@ public partial class MainWindow : Window
 
         await ShakeWheelAsync();
 
+        bool wasAlreadyCompleted = _session.CompletedParticipants.Contains(
+            _currentParticipant,
+            StringComparer.OrdinalIgnoreCase);
+        bool wasLocked = _session.IsLocked;
         try
         {
-            if (!_session.CompletedParticipants.Contains(_currentParticipant, StringComparer.OrdinalIgnoreCase))
+            if (!wasAlreadyCompleted)
                 _session.CompletedParticipants.Add(_currentParticipant);
             _session.IsLocked = _session.CompletedParticipants.Count >= _session.Participants.Count;
             _store.Save(_session);
         }
         catch (Exception ex)
         {
+            if (!wasAlreadyCompleted)
+                _session.CompletedParticipants.RemoveAll(participant =>
+                    string.Equals(participant, _currentParticipant, StringComparison.OrdinalIgnoreCase));
+            _session.IsLocked = wasLocked;
             MessageBox.Show("No se pudo guardar la participación. El resultado no se mostrará para evitar duplicaciones.\n\n" + ex.Message,
                 "No se pudo guardar", MessageBoxButton.OK, MessageBoxImage.Error);
             _isSpinning = false;

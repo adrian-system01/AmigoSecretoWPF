@@ -17,7 +17,7 @@ El proyecto apunta a `net8.0-windows` y utiliza WPF. No necesita paquetes NuGet 
 - Después aparece la pantalla para que cada persona escriba su nombre exactamente como figura en la lista.
 - La ruleta conserva visibles los 19 participantes.
 - Cada participante puede completar el sorteo una sola vez.
-- El resultado aparece durante 10 segundos, luego desaparece con una animación de partículas.
+- El resultado aparece durante 20 segundos, luego desaparece con una animación de partículas.
 - Después queda habilitado el ingreso del siguiente participante.
 - Al completar los 19 participantes, la sesión queda cerrada.
 
@@ -37,8 +37,8 @@ El archivo se protege con DPAPI de Windows para la cuenta actual. Así, cerrar y
 
 ## Participantes incluidos
 
-LILIANA, ELMER, JUNIO, YENIFER, ELISANDRO, ADRIAN, ANTHONY, ENGELINE, YOVANA, VIANCA, CINTHIA, FABIANA, ANIEL, NICSA, ANGEL, JESÚS, YANINA, DYLAN y NICOLAS.
+LILIANA, ELMER, JUNIOR, YENIFER, ELISANDRO, ADRIAN, ANTHONY, ANGELINE, YOVANA, VIANCA, CINTHIA, FABIANA, ANIEL, NICSA, ANGEL, JESUS, YANINA, DYLAN y NICOLAS.
 
 ## Regla del sorteo
 
-Las asignaciones se crean una sola vez usando un desplazamiento aleatorio sobre la lista. Esto garantiza que nadie se asigne a sí mismo y que cada destinatario aparezca exactamente una vez. La ruleta es la animación visual del resultado preasignado.
+La sesión inicial conserva las asignaciones entregadas para el sorteo. Esto garantiza que nadie se asigne a sí mismo y que cada destinatario aparezca exactamente una vez. La ruleta es la animación visual del resultado preasignado. Si el administrador elige **NUEVO SORTEO**, se generan parejas aleatorias distintas a las del sorteo anterior.

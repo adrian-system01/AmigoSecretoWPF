@@ -61,6 +61,10 @@ public sealed class SessionStore
             byte[] jsonBytes = DpapiProtector.Unprotect(protectedBytes);
             var loaded = JsonSerializer.Deserialize<SessionState>(jsonBytes, JsonOptions)
                          ?? throw new InvalidDataException("El archivo de sesión está vacío o dañado.");
+            if (loaded.Participants is null || loaded.Assignments is null)
+                throw new InvalidDataException("La sesión guardada no contiene una lista de participantes o asignaciones válida.");
+
+            ValidateParticipants(loaded.Participants);
             loaded.CompletedParticipants ??= new List<string>();
 
             bool needsSave = false;
@@ -80,6 +84,17 @@ public sealed class SessionStore
                     loaded.Assignments = providedAssignments;
                     needsSave = true;
                 }
+            }
+            else if (!AssignmentsAreValid(loaded.Participants, loaded.Assignments))
+            {
+                throw new InvalidDataException("Las asignaciones guardadas no son válidas. No se modificó el sorteo.");
+            }
+
+            var participantSet = new HashSet<string>(loaded.Participants, StringComparer.OrdinalIgnoreCase);
+            if (loaded.CompletedParticipants.Any(name => !participantSet.Contains(name)) ||
+                loaded.CompletedParticipants.Distinct(StringComparer.OrdinalIgnoreCase).Count() != loaded.CompletedParticipants.Count)
+            {
+                throw new InvalidDataException("La lista de participaciones completadas está dañada. No se modificó el sorteo.");
             }
 
             bool shouldBeLocked = loaded.CompletedParticipants.Count >= loaded.Participants.Count;
@@ -237,6 +252,7 @@ public sealed class SessionStore
         ValidateParticipants(names);
         if (names.Count != ProvidedAssignments.Count ||
             names.Any(name => !ProvidedAssignments.ContainsKey(name)) ||
+            names.Any(name => string.Equals(name, ProvidedAssignments[name], StringComparison.OrdinalIgnoreCase)) ||
             ProvidedAssignments.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count ||
             ProvidedAssignments.Values.Any(recipient => !names.Contains(recipient, StringComparer.OrdinalIgnoreCase)))
         {
@@ -247,6 +263,29 @@ public sealed class SessionStore
             name => name,
             name => ProvidedAssignments[name],
             StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool AssignmentsAreValid(
+        IReadOnlyList<string> participants,
+        IReadOnlyDictionary<string, string> assignments)
+    {
+        if (assignments.Count != participants.Count)
+            return false;
+
+        var recipients = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string participant in participants)
+        {
+            if (!assignments.TryGetValue(participant, out string? recipient) ||
+                string.IsNullOrWhiteSpace(recipient) ||
+                !participants.Contains(recipient, StringComparer.OrdinalIgnoreCase) ||
+                string.Equals(participant, recipient, StringComparison.OrdinalIgnoreCase) ||
+                !recipients.Add(recipient))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool AssignmentsMatch(

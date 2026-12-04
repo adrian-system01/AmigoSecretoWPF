@@ -3,6 +3,10 @@ const participantNames = [
   "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "CINTHIA", "FABIANA",
   "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
 ];
+const participantAliases = Object.freeze({
+  YOVANA: "CINTHYA",
+  VIANCA: "BIANCA"
+});
 
 const entryPanel = document.getElementById("entryPanel");
 const drawPanel = document.getElementById("drawPanel");
@@ -259,7 +263,12 @@ continueButton.addEventListener("click", () => {
   const enteredPin = pinInput.value.trim();
   const participant = participantNames.find(
     item => item.localeCompare(name, "es", { sensitivity: "base" }) === 0
-  );
+  ) || (() => {
+    const alias = Object.keys(participantAliases).find(
+      item => item.localeCompare(name, "es", { sensitivity: "base" }) === 0
+    );
+    return alias ? participantAliases[alias] : undefined;
+  })();
 
   if (!participant) {
     setEntryMessage("Ese nombre no aparece en la lista.", true);

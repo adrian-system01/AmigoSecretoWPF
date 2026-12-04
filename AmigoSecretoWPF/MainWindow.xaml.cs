@@ -20,6 +20,12 @@ public partial class MainWindow : Window
         "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "CINTHIA", "FABIANA",
         "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
     };
+    private static readonly IReadOnlyDictionary<string, string> ParticipantAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["YOVANA"] = "CINTHYA",
+            ["VIANCA"] = "BIANCA"
+        };
 
     private readonly SessionStore _store = new();
     private readonly SoundPlayer _wheelSound = new(
@@ -387,6 +393,9 @@ public partial class MainWindow : Window
         }
 
         string enteredName = NameBox.Text.Trim();
+        if (ParticipantAliases.TryGetValue(enteredName, out string? canonicalName))
+            enteredName = canonicalName;
+
         string? participant = _session.Participants.FirstOrDefault(
             name => string.Equals(name, enteredName, StringComparison.OrdinalIgnoreCase));
 

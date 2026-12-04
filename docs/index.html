@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Amigo Secreto de Navidad</title>
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css?v=20261204-reveal-explosion">
+  <link rel="stylesheet" href="./styles.css?v=20261204-participant-pin">
 </head>
 <body>
   <canvas id="snowfallCanvas" aria-hidden="true"></canvas>
@@ -20,16 +20,17 @@
     <div class="glow glow-left"></div>
     <div class="glow glow-right"></div>
 
-    <section id="setupPanel" class="panel setup-panel hidden">
+    <section id="setupPanel" class="panel setup-panel">
       <div class="eyebrow">CONFIGURACION</div>
       <h1>La pagina esta casi lista</h1>
-      <p>Necesitas configurar Supabase para compartir el sorteo entre los celulares.</p>
+      <p>Configura Supabase para validar los PIN personales y compartir el sorteo entre los celulares.</p>
       <div class="setup-card">
         <ol>
           <li>Crea un proyecto gratuito en Supabase.</li>
           <li>Abre SQL Editor y ejecuta <strong>docs/supabase.sql</strong>.</li>
           <li>Edita <strong>docs/config.js</strong> con la URL y la clave publica.</li>
-          <li>Recarga esta pagina.</li>
+          <li>Recarga la pagina y crea el sorteo con una contraseña nueva de administrador.</li>
+          <li>Abre el panel de administrador para ver y copiar los PIN personales.</li>
         </ol>
         <label for="setupPassword">CONTRASEÑA DE ADMINISTRADOR</label>
         <input id="setupPassword" type="password" minlength="8" autocomplete="new-password">
@@ -38,7 +39,7 @@
       </div>
     </section>
 
-    <section id="entryPanel" class="panel entry-panel">
+    <section id="entryPanel" class="panel entry-panel hidden">
       <div class="eyebrow">FIESTA DE AMIGO SECRETO</div>
       <h1>El secreto está</h1>
       <h2>por comenzar.</h2>
@@ -47,6 +48,8 @@
       <div class="name-card">
         <label for="nameInput">¿CÓMO TE LLAMAS?</label>
         <input id="nameInput" type="text" maxlength="40" autocomplete="name">
+        <label for="pinInput">PIN PERSONAL DE 5 DÍGITOS</label>
+        <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="off">
         <button id="continueButton" type="button" class="primary">ENTRAR A LA EXPERIENCIA</button>
         <p id="entryMessage" class="message">Cada participante podrá descubrir su resultado una sola vez.</p>
       </div>
@@ -101,8 +104,9 @@
         <div class="eyebrow">PANEL PRIVADO</div>
         <h2>Asignaciones del sorteo</h2>
         <p id="completedCount"></p>
+        <p class="pin-instructions">Entrega a cada participante solo su PIN personal.</p>
         <div class="assignment-header">
-          <span># PARTICIPANTE</span><span>SU AMIGO SECRETO</span><span>ESTADO</span>
+          <span>PARTICIPANTE</span><span>AMIGO SECRETO</span><span>PIN</span><span>ESTADO</span>
         </div>
         <div id="assignmentList" class="assignment-list"></div>
         <div class="admin-actions">
@@ -128,7 +132,8 @@
     </div>
   </div>
 
-  <script src="./config.js?v=202612041428"></script>
-  <script src="./app.js?v=20261204-reveal-explosion"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="./config.js?v=20261204-participant-pin"></script>
+  <script src="./app.js?v=20261204-participant-pin"></script>
 </body>
 </html>

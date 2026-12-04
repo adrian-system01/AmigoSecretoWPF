@@ -103,6 +103,8 @@ h1, h2, p { margin-top: 0; }
   margin: 0 0 9px 2px;
 }
 
+.name-card input + label { margin-top: 16px; }
+
 input {
   width: 100%;
   min-height: 48px;
@@ -356,7 +358,7 @@ footer {
 .assignment-list { display: grid; gap: 8px; max-height: 40vh; overflow: auto; }
 .assignment-header, .assignment-row {
   display: grid;
-  grid-template-columns: 1fr 1fr 90px;
+  grid-template-columns: minmax(100px, 1.1fr) minmax(120px, 1.2fr) 64px 90px;
   gap: 8px;
   align-items: center;
   text-align: left;
@@ -368,6 +370,8 @@ footer {
   font-weight: 800;
 }
 .assignment-row { padding: 10px; border-bottom: 1px solid #e9ecf2; font-size: 12px; }
+.pin-code { font-family: Consolas, monospace; font-weight: 800; letter-spacing: .08em; color: #5144db; }
+.pin-instructions { margin: -8px 0 12px; color: #697488; font-size: 12px; }
 .admin-actions { display: flex; gap: 8px; margin-top: 16px; }
 .secondary { flex: 1; min-height: 42px; border-radius: 8px; background: #f0efff; color: #5144db; }
 

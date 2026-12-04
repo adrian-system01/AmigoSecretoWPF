@@ -5,6 +5,8 @@ create table if not exists public.secret_sessions (
   password_hash text not null,
   participants text[] not null,
   assignments jsonb not null,
+  participant_pins jsonb not null default '{}'::jsonb,
+  pin_attempts jsonb not null default '{}'::jsonb,
   completed text[] not null default '{}'::text[],
   is_locked boolean not null default false,
   updated_at timestamptz not null default now()
@@ -13,11 +15,73 @@ create table if not exists public.secret_sessions (
 alter table public.secret_sessions enable row level security;
 revoke all on table public.secret_sessions from anon, authenticated;
 
+alter table public.secret_sessions
+  add column if not exists participant_pins jsonb not null default '{}'::jsonb,
+  add column if not exists pin_attempts jsonb not null default '{}'::jsonb;
+
+create or replace function public.generate_participant_pins(p_names text[])
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  generated_pins jsonb := '{}'::jsonb;
+  generated_pin text;
+  random_bytes bytea;
+  i integer;
+begin
+  for i in 1..coalesce(array_length(p_names, 1), 0) loop
+    loop
+      random_bytes := gen_random_bytes(4);
+      generated_pin := (
+        10000
+        + (
+          get_byte(random_bytes, 0)::bigint * 16777216
+          + get_byte(random_bytes, 1)::bigint * 65536
+          + get_byte(random_bytes, 2)::bigint * 256
+          + get_byte(random_bytes, 3)::bigint
+        ) % 90000
+      )::text;
+      exit when not exists (
+        select 1
+        from jsonb_each_text(generated_pins) as existing(participant, pin)
+        where existing.pin = generated_pin
+      );
+    end loop;
+    generated_pins := generated_pins || jsonb_build_object(p_names[i], generated_pin);
+  end loop;
+  return generated_pins;
+end;
+$$;
+
+do $$
+declare
+  session_row record;
+begin
+  for session_row in
+    select id, participants
+    from public.secret_sessions
+    where (select count(*) from jsonb_object_keys(participant_pins)) <> cardinality(participants)
+       or exists (
+         select 1
+         from unnest(participants) as participant(name)
+         where not (participant_pins ? participant.name)
+       )
+  loop
+    update public.secret_sessions
+    set participant_pins = public.generate_participant_pins(session_row.participants),
+        pin_attempts = '{}'::jsonb
+    where id = session_row.id;
+  end loop;
+end;
+$$;
+
 create or replace function public.get_session_status(p_session_id text)
 returns jsonb
 language sql
 security definer
-set search_path = public
+set search_path = public, extensions, pg_temp
 as $$
   select jsonb_build_object(
     'exists', exists(select 1 from secret_sessions where id = p_session_id),
@@ -30,7 +94,7 @@ create or replace function public.setup_session(p_session_id text, p_password te
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions, pg_temp
 as $$
 declare
   names text[] := array[
@@ -38,13 +102,14 @@ declare
     'ANTHONY','ANGELINE','YOVANA','VIANCA','CINTHIA','FABIANA',
     'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS'
   ];
-  recipients text[] := names;
+  recipients text[] := array[
+    'FABIANA','YOVANA','CINTHIA','ELMER','YENIFER','ANIEL',
+    'DYLAN','LILIANA','YANINA','JESUS','ADRIAN','VIANCA',
+    'ANGELINE','NICOLAS','ANTHONY','ANGEL','ELISANDRO','NICSA','JUNIOR'
+  ];
   assignments jsonb := '[]'::jsonb;
+  participant_pins jsonb;
   i integer;
-  j integer;
-  temporary text;
-  offset integer;
-  assigned text;
 begin
   if coalesce(length(p_password), 0) < 8 then
     return jsonb_build_object('ok', false, 'message', 'La contraseña debe tener al menos 8 caracteres.');
@@ -54,56 +119,154 @@ begin
     return jsonb_build_object('ok', false, 'message', 'La sesión ya fue configurada.');
   end if;
 
-  for i in reverse 19..2 loop
-    j := 1 + floor(random() * i)::integer;
-    temporary := names[i];
-    names[i] := names[j];
-    names[j] := temporary;
+  participant_pins := public.generate_participant_pins(names);
+
+  for i in 1..array_length(names, 1) loop
+    assignments := assignments || jsonb_build_object(
+      'participant', names[i],
+      'assigned_to', recipients[i]
+    );
   end loop;
 
-  offset := 1 + floor(random() * 18)::integer;
-
-  for i in 1..19 loop
-    assigned := names[1 + ((i - 1 + offset) % 19)];
-    assignments := assignments || jsonb_build_object('participant', names[i], 'assigned_to', assigned);
-  end loop;
-
-  insert into secret_sessions(id, password_hash, participants, assignments)
+  insert into secret_sessions(id, password_hash, participants, assignments, participant_pins)
   values (
     p_session_id,
     crypt(p_password, gen_salt('bf')),
     names,
-    assignments
+    assignments,
+    participant_pins
   );
 
   return jsonb_build_object('ok', true);
 end;
 $$;
 
-create or replace function public.check_participant(p_session_id text, p_name text)
+drop function if exists public.check_participant(text, text);
+drop function if exists public.enter_participant(text, text);
+
+create or replace function public.validate_participant_pin(
+  p_session_id text,
+  p_name text,
+  p_pin text
+)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
-  row secret_sessions%rowtype;
+  session_row public.secret_sessions%rowtype;
+  attempt_state jsonb;
+  attempt_count integer;
+  window_started_at timestamptz;
+  locked_until timestamptz;
 begin
-  select * into row from secret_sessions where id = p_session_id for share;
+  select * into session_row
+  from public.secret_sessions
+  where id = p_session_id
+  for update;
 
-  if row.id is null then
+  if session_row.id is null then
     return jsonb_build_object('allowed', false, 'message', 'La sesión todavía no está configurada.');
   end if;
 
-  if row.is_locked then
+  if session_row.is_locked then
     return jsonb_build_object('allowed', false, 'message', 'La sesión ya está cerrada.');
   end if;
 
-  if not (p_name = any(row.participants)) then
+  if p_name is null or not (p_name = any(session_row.participants)) then
     return jsonb_build_object('allowed', false, 'message', 'Ese nombre no aparece en la lista.');
   end if;
 
-  if p_name = any(row.completed) then
+  attempt_state := coalesce(session_row.pin_attempts->p_name, '{}'::jsonb);
+  attempt_count := coalesce(nullif(attempt_state->>'count', '')::integer, 0);
+  window_started_at := coalesce(
+    nullif(attempt_state->>'window_started_at', '')::timestamptz,
+    now()
+  );
+  locked_until := nullif(attempt_state->>'locked_until', '')::timestamptz;
+
+  if locked_until is not null then
+    if locked_until > now() then
+      return jsonb_build_object(
+        'allowed', false,
+        'message', 'Demasiados intentos. Espera 15 minutos antes de volver a probar.'
+      );
+    end if;
+    attempt_count := 0;
+    window_started_at := now();
+  elsif window_started_at < now() - interval '15 minutes' then
+    attempt_count := 0;
+    window_started_at := now();
+  end if;
+
+  if p_pin is null
+     or p_pin !~ '^[0-9]{5}$'
+     or (session_row.participant_pins->>p_name) is distinct from p_pin then
+    attempt_count := attempt_count + 1;
+    locked_until := case
+      when attempt_count >= 5 then now() + interval '15 minutes'
+      else null
+    end;
+
+    update public.secret_sessions as session
+    set pin_attempts = jsonb_set(
+          coalesce(session.pin_attempts, '{}'::jsonb),
+          array[p_name],
+          jsonb_build_object(
+            'count', attempt_count,
+            'window_started_at', window_started_at,
+            'locked_until', locked_until
+          ),
+          true
+        ),
+        updated_at = now()
+    where session.id = p_session_id;
+
+    if attempt_count >= 5 then
+      return jsonb_build_object(
+        'allowed', false,
+        'message', 'Demasiados intentos. Espera 15 minutos antes de volver a probar.'
+      );
+    end if;
+    return jsonb_build_object('allowed', false, 'message', 'PIN incorrecto.');
+  end if;
+
+  update public.secret_sessions as session
+  set pin_attempts = coalesce(session.pin_attempts, '{}'::jsonb) - p_name
+  where session.id = p_session_id;
+
+  return jsonb_build_object('allowed', true);
+end;
+$$;
+
+create or replace function public.check_participant(
+  p_session_id text,
+  p_name text,
+  p_pin text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  validation jsonb;
+  session_row public.secret_sessions%rowtype;
+begin
+  validation := public.validate_participant_pin(p_session_id, p_name, p_pin);
+  if not coalesce((validation->>'allowed')::boolean, false) then
+    return jsonb_build_object(
+      'allowed', false,
+      'message', validation->>'message'
+    );
+  end if;
+
+  select * into session_row
+  from public.secret_sessions
+  where id = p_session_id;
+
+  if p_name = any(session_row.completed) then
     return jsonb_build_object('allowed', false, 'message', 'Este participante ya descubrió su amigo secreto.');
   end if;
 
@@ -111,18 +274,34 @@ begin
 end;
 $$;
 
-create or replace function public.enter_participant(p_session_id text, p_name text)
+create or replace function public.enter_participant(
+  p_session_id text,
+  p_name text,
+  p_pin text
+)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $$
 declare
-  row secret_sessions%rowtype;
+  row public.secret_sessions%rowtype;
   assignment jsonb;
   completed_count integer;
+  validation jsonb;
 begin
-  select * into row from secret_sessions where id = p_session_id for update;
+  validation := public.validate_participant_pin(p_session_id, p_name, p_pin);
+  if not coalesce((validation->>'allowed')::boolean, false) then
+    return jsonb_build_object(
+      'ok', false,
+      'message', validation->>'message'
+    );
+  end if;
+
+  select * into row
+  from public.secret_sessions
+  where id = p_session_id
+  for update;
 
   if row.id is null then
     return jsonb_build_object('ok', false, 'message', 'La sesión no existe.');
@@ -161,7 +340,7 @@ create or replace function public.get_admin_status(p_session_id text, p_password
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions, pg_temp
 as $$
 declare
   row secret_sessions%rowtype;
@@ -169,7 +348,9 @@ declare
   item jsonb;
 begin
   select * into row from secret_sessions where id = p_session_id;
-  if row.id is null or not (row.password_hash = crypt(p_password, row.password_hash)) then
+  if row.id is null
+     or p_password is null
+     or not (row.password_hash = crypt(p_password, row.password_hash)) then
     return jsonb_build_object('ok', false);
   end if;
 
@@ -178,6 +359,7 @@ begin
     result := result || jsonb_build_object(
       'participant', item->>'participant',
       'assigned_to', item->>'assigned_to',
+      'pin', row.participant_pins->>(item->>'participant'),
       'completed', (item->>'participant') = any(row.completed)
     );
   end loop;
@@ -194,18 +376,23 @@ create or replace function public.reset_session(p_session_id text, p_password te
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions, pg_temp
 as $$
 declare
   row secret_sessions%rowtype;
 begin
   select * into row from secret_sessions where id = p_session_id;
-  if row.id is null or not (row.password_hash = crypt(p_password, row.password_hash)) then
+  if row.id is null
+     or p_password is null
+     or not (row.password_hash = crypt(p_password, row.password_hash)) then
     return jsonb_build_object('ok', false);
   end if;
 
   update secret_sessions
-  set completed = '{}'::text[], is_locked = false, updated_at = now()
+  set completed = '{}'::text[],
+      pin_attempts = '{}'::jsonb,
+      is_locked = false,
+      updated_at = now()
   where id = p_session_id;
   return jsonb_build_object('ok', true);
 end;
@@ -215,7 +402,7 @@ create or replace function public.new_draw_session(p_session_id text, p_password
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions, pg_temp
 as $$
 declare
   row secret_sessions%rowtype;
@@ -225,13 +412,16 @@ declare
     'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS'
   ];
   assignments jsonb := '[]'::jsonb;
+  participant_pins jsonb;
   i integer;
   j integer;
   temporary text;
   offset integer;
 begin
   select * into row from secret_sessions where id = p_session_id;
-  if row.id is null or not (row.password_hash = crypt(p_password, row.password_hash)) then
+  if row.id is null
+     or p_password is null
+     or not (row.password_hash = crypt(p_password, row.password_hash)) then
     return jsonb_build_object('ok', false);
   end if;
 
@@ -243,6 +433,7 @@ begin
   end loop;
 
   offset := 1 + floor(random() * 18)::integer;
+  participant_pins := public.generate_participant_pins(names);
   for i in 1..19 loop
     assignments := assignments || jsonb_build_object(
       'participant', names[i],
@@ -253,6 +444,8 @@ begin
   update secret_sessions
   set participants = names,
       assignments = assignments,
+      participant_pins = participant_pins,
+      pin_attempts = '{}'::jsonb,
       completed = '{}'::text[],
       is_locked = false,
       updated_at = now()
@@ -263,16 +456,20 @@ $$;
 
 revoke all on function public.get_session_status(text) from public;
 revoke all on function public.setup_session(text,text) from public;
-revoke all on function public.check_participant(text,text) from public;
-revoke all on function public.enter_participant(text,text) from public;
+revoke all on function public.generate_participant_pins(text[]) from public, anon, authenticated;
+revoke all on function public.validate_participant_pin(text,text,text) from public, anon, authenticated;
+revoke all on function public.check_participant(text,text,text) from public, anon, authenticated;
+revoke all on function public.enter_participant(text,text,text) from public, anon, authenticated;
 revoke all on function public.get_admin_status(text,text) from public;
 revoke all on function public.reset_session(text,text) from public;
 revoke all on function public.new_draw_session(text,text) from public;
 
 grant execute on function public.get_session_status(text) to anon, authenticated;
 grant execute on function public.setup_session(text,text) to anon, authenticated;
-grant execute on function public.check_participant(text,text) to anon, authenticated;
-grant execute on function public.enter_participant(text,text) to anon, authenticated;
+grant execute on function public.check_participant(text,text,text) to anon, authenticated;
+grant execute on function public.enter_participant(text,text,text) to anon, authenticated;
 grant execute on function public.get_admin_status(text,text) to anon, authenticated;
 grant execute on function public.reset_session(text,text) to anon, authenticated;
 grant execute on function public.new_draw_session(text,text) to anon, authenticated;
+
+notify pgrst, 'reload schema';

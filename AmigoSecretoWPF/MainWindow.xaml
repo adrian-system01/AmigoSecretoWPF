@@ -122,8 +122,8 @@
                                 <Grid.RenderTransform>
                                     <RotateTransform x:Name="WheelRotation" Angle="0" />
                                 </Grid.RenderTransform>
-                                <Canvas x:Name="WheelCanvas" Width="420" Height="420" />
-                                <Canvas x:Name="WheelLabelsCanvas" Width="420" Height="420" IsHitTestVisible="False" />
+                                <Image x:Name="WheelImage" Width="420" Height="420" Stretch="None"
+                                       IsHitTestVisible="False" />
                             </Grid>
                         </Border>
                         <Polygon Points="0,0 30,0 15,35" Fill="#E8AD45" Stroke="White" StrokeThickness="2" HorizontalAlignment="Center" VerticalAlignment="Top" Panel.ZIndex="5" />

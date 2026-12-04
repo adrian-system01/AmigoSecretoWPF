@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./styles.css?v=20261204">
 </head>
 <body>
+  <canvas id="snowfallCanvas" aria-hidden="true"></canvas>
   <noscript>
     Esta página necesita JavaScript activado para mostrar la ruleta y el sorteo.
   </noscript>
@@ -98,16 +99,22 @@
         <div class="eyebrow">PANEL PRIVADO</div>
         <h2>Asignaciones del sorteo</h2>
         <p id="completedCount"></p>
+        <div class="assignment-header">
+          <span># PARTICIPANTE</span><span>SU AMIGO SECRETO</span><span>ESTADO</span>
+        </div>
         <div id="assignmentList" class="assignment-list"></div>
         <div class="admin-actions">
+          <button id="changePasswordButton" type="button" class="secondary">CAMBIAR CONTRASEÑA</button>
           <button id="resetButton" type="button" class="secondary">REINICIAR PARTICIPANTES</button>
           <button id="newDrawButton" type="button" class="secondary">NUEVO SORTEO</button>
+          <button id="copyListButton" type="button" class="secondary">COPIAR LISTA</button>
         </div>
       </div>
     </div>
   </div>
 
   <div id="revealOverlay" class="reveal-overlay hidden">
+    <canvas id="burstCanvas" aria-hidden="true"></canvas>
     <div class="reveal-card">
       <div class="eyebrow">TU AMIGO SECRETO</div>
       <p>Esta Navidad sorprenderás a...</p>

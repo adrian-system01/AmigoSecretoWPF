@@ -274,6 +274,7 @@ spinButton.addEventListener("click", async () => {
   spinHint.textContent = "La suerte está en movimiento...";
   playWheelSound();
   startMusic();
+  wheel.closest(".wheel-shell").classList.add("spinning");
   backgroundMusic.volume = 0;
   underwaterMusic.volume = 0.09;
 
@@ -348,6 +349,7 @@ async function reveal(name) {
   resultName.textContent = name;
   revealOverlay.classList.remove("hidden");
   playResultSound();
+  createRevealBurst();
 
   for (let seconds = 20; seconds >= 1; seconds--) {
     countdownText.textContent = String(seconds).padStart(2, "0");
@@ -447,6 +449,56 @@ document.getElementById("newDrawButton").addEventListener("click", async () => {
   await runAdminAction("new_draw_session");
 });
 
+document.getElementById("copyListButton").addEventListener("click", async () => {
+  const lines = staticAssignments.map((item, index) =>
+    `${index + 1}. ${item.participant} -> ${item.assigned_to} - ${staticCompleted.includes(item.participant) ? "Completado" : "Pendiente"}`
+  );
+
+  try {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    alert("Lista copiada.");
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = lines.join("\n");
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    area.remove();
+    alert("Lista copiada.");
+  }
+});
+
+document.getElementById("changePasswordButton").addEventListener("click", () => {
+  const currentPassword = adminPassword.value;
+  const savedPassword = localStorage.getItem("secretAdminPassword");
+
+  if (!supabase && savedPassword && currentPassword !== savedPassword) {
+    alert("Contraseña actual incorrecta.");
+    return;
+  }
+
+  const first = window.prompt("Nueva contraseña de administrador:");
+  if (!first) return;
+  if (first.length < 8) {
+    alert("La contraseña debe tener al menos 8 caracteres.");
+    return;
+  }
+  const confirmation = window.prompt("Confirmar nueva contraseña:");
+  if (first !== confirmation) {
+    alert("Las contraseñas no coinciden.");
+    return;
+  }
+
+  if (supabase) {
+    alert("El cambio de contraseña requiere configurar Supabase.");
+    return;
+  }
+
+  localStorage.setItem("secretAdminPassword", first);
+  adminPassword.value = first;
+  alert("Contraseña cambiada.");
+});
+
 async function confirmAdminAction(message) {
   return window.confirm(message);
 }
@@ -484,6 +536,129 @@ async function runAdminAction(functionName) {
   }
 }
 
+function startSnowfall() {
+ const canvas = document.getElementById("snowfallCanvas");
+ const context = canvas.getContext("2d");
+ const colors = ["#e96769", "#41be91", "#f6ca70", "#70b2e8", "#ffffff", "#6558f5"];
+ const particles = [];
+
+ function resize() {
+   const scale = window.devicePixelRatio || 1;
+   canvas.width = innerWidth * scale;
+   canvas.height = innerHeight * scale;
+   canvas.style.width = `${innerWidth}px`;
+   canvas.style.height = `${innerHeight}px`;
+   context.setTransform(scale, 0, 0, scale, 0, 0);
+ }
+
+ function reset(particle, initial = false) {
+   particle.x = Math.random() * innerWidth;
+   particle.y = initial ? Math.random() * innerHeight : -24;
+   particle.size = 7 + Math.random() * 12;
+   particle.speed = 18 + Math.random() * 38;
+   particle.swing = 8 + Math.random() * 20;
+   particle.phase = Math.random() * Math.PI * 2;
+   particle.rotation = Math.random() * Math.PI * 2;
+   particle.spin = (Math.random() - 0.5) * 1.8;
+   particle.color = colors[Math.floor(Math.random() * colors.length)];
+ }
+
+ resize();
+ window.addEventListener("resize", resize);
+ for (let i = 0; i < 38; i++) {
+   const particle = {};
+   reset(particle, true);
+   particles.push(particle);
+ }
+
+ let previous = performance.now();
+ function animate(now) {
+   const delta = Math.min((now - previous) / 1000, 0.04);
+   previous = now;
+   context.clearRect(0, 0, innerWidth, innerHeight);
+
+   particles.forEach(particle => {
+     particle.y += particle.speed * delta;
+     particle.phase += delta * 1.2;
+     particle.rotation += particle.spin * delta;
+     particle.x += Math.sin(particle.phase) * particle.swing * delta;
+
+     context.save();
+     context.translate(particle.x, particle.y);
+     context.rotate(particle.rotation);
+     context.fillStyle = particle.color;
+     context.globalAlpha = 0.72;
+     context.font = `${particle.size}px Segoe UI Symbol`;
+     context.textAlign = "center";
+     context.textBaseline = "middle";
+     context.fillText(Math.random() > 0.7 ? "✦" : "❄", 0, 0);
+     context.restore();
+
+     if (particle.y > innerHeight + 30) reset(particle);
+   });
+   requestAnimationFrame(animate);
+ }
+ requestAnimationFrame(animate);
+}
+
+function createRevealBurst() {
+ const canvas = document.getElementById("burstCanvas");
+ const context = canvas.getContext("2d");
+ const scale = window.devicePixelRatio || 1;
+ canvas.width = innerWidth * scale;
+ canvas.height = innerHeight * scale;
+ context.setTransform(scale, 0, 0, scale, 0, 0);
+
+ const colors = ["#e8ad45", "#6558f5", "#19b99a", "#ffffff", "#ed708b", "#41be91"];
+ const particles = [];
+ for (let i = 0; i < 110; i++) {
+   const angle = Math.random() * Math.PI * 2;
+   const speed = 180 + Math.random() * 340;
+   particles.push({
+     x: innerWidth / 2,
+     y: innerHeight / 2,
+     vx: Math.cos(angle) * speed,
+     vy: Math.sin(angle) * speed - 110,
+     size: 5 + Math.random() * 9,
+     rotation: Math.random() * Math.PI,
+     spin: (Math.random() - 0.5) * 8,
+     color: colors[Math.floor(Math.random() * colors.length)],
+     life: 1
+   });
+ }
+
+ let previous = performance.now();
+ function animate(now) {
+   const delta = Math.min((now - previous) / 1000, 0.03);
+   previous = now;
+   context.clearRect(0, 0, innerWidth, innerHeight);
+   let active = false;
+
+   particles.forEach(particle => {
+     if (particle.life <= 0) return;
+     active = true;
+     particle.vy += 520 * delta;
+     particle.vx *= 0.992;
+     particle.x += particle.vx * delta;
+     particle.y += particle.vy * delta;
+     particle.rotation += particle.spin * delta;
+     particle.life -= delta * 0.34;
+
+     context.save();
+     context.translate(particle.x, particle.y);
+     context.rotate(particle.rotation);
+     context.globalAlpha = Math.max(particle.life, 0);
+     context.fillStyle = particle.color;
+     context.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
+     context.restore();
+   });
+
+   if (active) requestAnimationFrame(animate);
+ }
+ requestAnimationFrame(animate);
+}
+
+startSnowfall();
 initialize();
 
 const setupPassword = document.getElementById("setupPassword");

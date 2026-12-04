@@ -1,6 +1,6 @@
 const participantNames = [
   "LILIANA", "ELMER", "JUNIOR", "YENIFER", "ELISANDRO", "ADRIAN",
-  "ANTHONY", "ANGELINE", "YOVANA", "VIANCA", "CINTHIA", "FABIANA",
+  "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "CINTHIA", "FABIANA",
   "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
 ];
 
@@ -43,8 +43,8 @@ const participantPins = Object.freeze({
   ADRIAN: "46732",
   ANTHONY: "61598",
   ANGELINE: "20874",
-  YOVANA: "93156",
-  VIANCA: "37420",
+  CINTHYA: "93156",
+  BIANCA: "37420",
   CINTHIA: "85631",
   FABIANA: "49027",
   ANIEL: "16285",
@@ -57,17 +57,17 @@ const participantPins = Object.freeze({
 });
 const originalAssignments = Object.freeze({
   LILIANA: "FABIANA",
-  ELMER: "YOVANA",
+  ELMER: "CINTHYA",
   JUNIOR: "CINTHIA",
   YENIFER: "ELMER",
   ELISANDRO: "YENIFER",
   ADRIAN: "ANIEL",
   ANTHONY: "DYLAN",
   ANGELINE: "LILIANA",
-  YOVANA: "YANINA",
-  VIANCA: "JESUS",
+  CINTHYA: "YANINA",
+  BIANCA: "JESUS",
   CINTHIA: "ADRIAN",
-  FABIANA: "VIANCA",
+  FABIANA: "BIANCA",
   ANIEL: "ANGELINE",
   NICSA: "NICOLAS",
   ANGEL: "ANTHONY",
@@ -85,24 +85,63 @@ underwaterMusic.loop = true;
 backgroundMusic.volume = 0.24;
 underwaterMusic.volume = 0;
 let musicStarted = false;
+const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+const soundContext = AudioContextConstructor ? new AudioContextConstructor() : null;
+const soundBuffers = new Map();
+
+if (soundContext) {
+  for (const [name, path] of [
+    ["wheel", "./assets/wheel-spin.wav"],
+    ["result", "./assets/result-chime.wav"]
+  ]) {
+    fetch(path)
+      .then(response => {
+        if (!response.ok) throw new Error(`Could not load sound: ${path}`);
+        return response.arrayBuffer();
+      })
+      .then(data => soundContext.decodeAudioData(data))
+      .then(buffer => soundBuffers.set(name, buffer))
+      .catch(error => console.error("Could not prepare mobile audio playback.", error));
+  }
+}
+
+function unlockSound() {
+  if (soundContext && soundContext.state !== "running") {
+    soundContext.resume().catch(error => console.error("Could not enable audio playback.", error));
+  }
+}
+
+function playSound(name, fallback) {
+  const buffer = soundBuffers.get(name);
+  if (soundContext && soundContext.state === "running" && buffer) {
+    const source = soundContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(soundContext.destination);
+    source.start();
+    return;
+  }
+
+  fallback.currentTime = 0;
+  fallback.play().catch(error => console.warn(`Could not play ${name} sound.`, error));
+}
 
 function startMusic() {
   if (musicStarted) return;
   musicStarted = true;
-  backgroundMusic.play().catch(() => {});
+  backgroundMusic.play().catch(error => console.warn("Could not start background music.", error));
   underwaterMusic.load();
 }
 
 function playWheelSound() {
-  wheelSound.currentTime = 0;
-  wheelSound.play().catch(() => {});
+  playSound("wheel", wheelSound);
 }
 
 function playResultSound() {
-  resultSound.currentTime = 0;
-  resultSound.play().catch(() => {});
+  playSound("result", resultSound);
 }
 
+document.addEventListener("pointerdown", unlockSound, { once: true });
+document.addEventListener("keydown", unlockSound, { once: true });
 document.addEventListener("pointerdown", startMusic, { once: true });
 document.addEventListener("keydown", startMusic, { once: true });
 
@@ -180,9 +219,17 @@ function buildStaticAssignments() {
     assigned_to: originalAssignments[participant]
   }));
 
+  const renamedParticipants = { YOVANA: "CINTHYA", VIANCA: "BIANCA" };
+  const storedParticipants = readStoredArray(completedKey);
   staticCompleted = [...new Set(
-    readStoredArray(completedKey).filter(name => participantNames.includes(name))
+    storedParticipants
+      .map(name => renamedParticipants[name] || name)
+      .filter(name => participantNames.includes(name))
   )];
+  if (staticCompleted.length !== storedParticipants.length ||
+      staticCompleted.some((name, index) => name !== storedParticipants[index])) {
+    localStorage.setItem(completedKey, JSON.stringify(staticCompleted));
+  }
 
   buildWheelLabels();
 }
@@ -377,6 +424,12 @@ document.getElementById("unlockButton").addEventListener("click", () => {
     return;
   }
 
+  renderAdminAssignments();
+  adminLogin.classList.add("hidden");
+  adminStatus.classList.remove("hidden");
+});
+
+function renderAdminAssignments() {
   adminAssignments = staticAssignments.map(item => ({
     ...item,
     pin: participantPins[item.participant],
@@ -390,11 +443,25 @@ document.getElementById("unlockButton").addEventListener("click", () => {
       <span class="pin-code">${item.pin}</span>
       <span>${item.assigned_to}</span>
       <span>${item.completed ? "Completado" : "Pendiente"}</span>
+      <button class="participant-reset secondary" type="button"
+        data-participant="${item.participant}" ${item.completed ? "" : "disabled"}>
+        Permitir reingreso
+      </button>
     </div>
   `).join("");
-  adminLogin.classList.add("hidden");
-  adminStatus.classList.remove("hidden");
-});
+
+  assignmentList.querySelectorAll(".participant-reset").forEach(button => {
+    button.addEventListener("click", () => {
+      const participant = button.dataset.participant;
+      if (!participant || !staticCompleted.includes(participant)) return;
+      if (!window.confirm(`¿Permitir que ${participant} vuelva a ingresar y vea la misma asignación?`)) return;
+
+      staticCompleted = staticCompleted.filter(name => name !== participant);
+      localStorage.setItem(`secretCompletedWithPin:${sessionId}`, JSON.stringify(staticCompleted));
+      renderAdminAssignments();
+    });
+  });
+}
 
 document.getElementById("resetButton").addEventListener("click", async () => {
   if (!await confirmAdminAction("¿Reiniciar el estado guardado en este dispositivo?")) return;

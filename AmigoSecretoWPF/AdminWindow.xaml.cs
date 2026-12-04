@@ -11,6 +11,7 @@ public sealed class AssignmentRow
     public string Participant { get; set; } = string.Empty;
     public string AssignedTo { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public bool IsCompleted { get; set; }
 }
 
 public partial class AdminWindow : Window
@@ -19,6 +20,7 @@ public partial class AdminWindow : Window
     private readonly SessionState _session;
     private readonly SessionStore _store = new();
     public bool WasNewDraw { get; private set; }
+    public string? ReenabledParticipant { get; private set; }
 
     public AdminWindow(SessionState session)
     {
@@ -34,7 +36,8 @@ public partial class AdminWindow : Window
                 Number = index++,
                 Participant = participant,
                 AssignedTo = session.Assignments.TryGetValue(participant, out string? assigned) ? assigned : "Sin asignación",
-                Status = completed ? "COMPLETADO" : "PENDIENTE"
+                Status = completed ? "COMPLETADO" : "PENDIENTE",
+                IsCompleted = completed
             });
         }
 
@@ -129,13 +132,45 @@ public partial class AdminWindow : Window
         MessageBox.Show("La lista se copió al portapapeles.", "Administrador", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    private void ResetParticipant_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button { Tag: string participant })
+            return;
+
+        MessageBoxResult confirmation = MessageBox.Show(
+            $"Se permitirá que {participant} vuelva a ingresar y vea la misma asignación. ¿Continuar?",
+            "Permitir reingreso", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (confirmation != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            if (!_store.ResetParticipant(_session, participant))
+                return;
+
+            UpdateProgress();
+            ReenabledParticipant = participant;
+            MessageBox.Show($"{participant} puede volver a ingresar. Su asignación no cambió.",
+                "Reingreso permitido", MessageBoxButton.OK, MessageBoxImage.Information);
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"No se pudo permitir el reingreso de {participant}. El estado anterior se conserva.\n\n{ex.Message}",
+                "Error al permitir reingreso", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void UpdateProgress()
     {
         foreach (AssignmentRow row in _rows)
-            row.Status = "PENDIENTE";
+        {
+            row.IsCompleted = _session.CompletedParticipants.Contains(row.Participant, StringComparer.OrdinalIgnoreCase);
+            row.Status = row.IsCompleted ? "COMPLETADO" : "PENDIENTE";
+        }
         AssignmentsGrid.Items.Refresh();
-        CompletedCount.Text = $"0 / {_session.Participants.Count} completados";
-        SessionStatus.Text = "SESIÓN ACTIVA";
+        CompletedCount.Text = $"{_session.CompletedParticipants.Count} / {_session.Participants.Count} completados";
+        SessionStatus.Text = _session.IsLocked ? "SESIÓN CERRADA" : "SESIÓN ACTIVA";
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();

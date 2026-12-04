@@ -23,21 +23,21 @@ El proyecto apunta a `net8.0-windows` y utiliza WPF. No necesita paquetes NuGet 
 
 ## Acceso del administrador
 
-Pulsa `Ctrl + Shift + A` y escribe la contraseña configurada en el primer inicio. El panel muestra todas las asignaciones, el estado de cada participante y permite copiar la lista.
+Pulsa `Ctrl + Shift + A` y escribe la contraseña configurada en el primer inicio. El panel muestra todas las asignaciones, el estado de cada participante y permite copiar la lista. Para autorizar a una persona que ya completó su turno a entrar otra vez, usa el botón **PERMITIR** de su fila; verá la misma asignación.
 
 ## Seguridad y persistencia
 
-La sesión y las asignaciones se guardan en:
+La sesión y las asignaciones de la aplicación WPF se guardan en:
 
 `%LOCALAPPDATA%\AmigoSecretoWPF\session.dat`
 
 El archivo se protege con DPAPI de Windows para la cuenta actual. Así, cerrar y volver a abrir la aplicación no reinicia el sorteo y los participantes que ya completaron su turno no pueden volver a entrar desde la interfaz normal.
 
-**Importante:** esta versión es local y está pensada para ejecutarse en una sola PC y una sola cuenta de Windows durante la actividad. Como cualquier aplicación local, una persona con control del equipo y permisos suficientes podría borrar sus datos o modificar el programa. Para una sesión realmente irreversible incluso frente a reinstalaciones o desde varios dispositivos, se necesitaría guardar el estado en un servidor central.
+**Importante:** la aplicación WPF guarda el estado localmente en una PC. La versión web de `docs/` también guarda el progreso en el almacenamiento local de cada navegador. Ninguna de las dos está conectada actualmente a una base de datos compartida, por lo que sus estados no se sincronizan entre dispositivos. El archivo SQL de Supabase requiere configuración del proyecto y no activa por sí solo esa conexión.
 
 ## Participantes incluidos
 
-LILIANA, ELMER, JUNIOR, YENIFER, ELISANDRO, ADRIAN, ANTHONY, ANGELINE, YOVANA, VIANCA, CINTHIA, FABIANA, ANIEL, NICSA, ANGEL, JESUS, YANINA, DYLAN y NICOLAS.
+LILIANA, ELMER, JUNIOR, YENIFER, ELISANDRO, ADRIAN, ANTHONY, ANGELINE, CINTHYA, BIANCA, CINTHIA, FABIANA, ANIEL, NICSA, ANGEL, JESUS, YANINA, DYLAN y NICOLAS.
 
 ## Regla del sorteo
 

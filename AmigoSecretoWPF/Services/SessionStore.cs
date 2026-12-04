@@ -11,17 +11,17 @@ public sealed class SessionStore
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["LILIANA"] = "FABIANA",
-            ["ELMER"] = "YOVANA",
+            ["ELMER"] = "CINTHYA",
             ["JUNIOR"] = "CINTHIA",
             ["YENIFER"] = "ELMER",
             ["ELISANDRO"] = "YENIFER",
             ["ADRIAN"] = "ANIEL",
             ["ANTHONY"] = "DYLAN",
             ["ANGELINE"] = "LILIANA",
-            ["YOVANA"] = "YANINA",
-            ["VIANCA"] = "JESUS",
+            ["CINTHYA"] = "YANINA",
+            ["BIANCA"] = "JESUS",
             ["CINTHIA"] = "ADRIAN",
-            ["FABIANA"] = "VIANCA",
+            ["FABIANA"] = "BIANCA",
             ["ANIEL"] = "ANGELINE",
             ["NICSA"] = "NICOLAS",
             ["ANGEL"] = "ANTHONY",
@@ -36,7 +36,9 @@ public sealed class SessionStore
         {
             ["JUNIO"] = "JUNIOR",
             ["ENGELINE"] = "ANGELINE",
-            ["JESÚS"] = "JESUS"
+            ["JESÚS"] = "JESUS",
+            ["YOVANA"] = "CINTHYA",
+            ["VIANCA"] = "BIANCA"
         };
 
     private readonly string _folder = Path.Combine(
@@ -142,6 +144,31 @@ public sealed class SessionStore
         try
         {
             Save(state);
+        }
+        catch
+        {
+            state.CompletedParticipants = completedParticipants;
+            state.IsLocked = wasLocked;
+            throw;
+        }
+    }
+
+    public bool ResetParticipant(SessionState state, string participant)
+    {
+        if (!state.Participants.Contains(participant, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException("El participante no pertenece a esta sesión.", nameof(participant));
+
+        List<string> completedParticipants = state.CompletedParticipants.ToList();
+        bool wasLocked = state.IsLocked;
+        int removed = state.CompletedParticipants.RemoveAll(name =>
+            string.Equals(name, participant, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0)
+            return false;
+
+        try
+        {
+            Save(state);
+            return true;
         }
         catch
         {

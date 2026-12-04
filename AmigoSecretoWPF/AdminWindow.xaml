@@ -44,6 +44,23 @@
                 <DataGridTextColumn Header="PARTICIPANTE" Binding="{Binding Participant}" Width="*" />
                 <DataGridTextColumn Header="SU AMIGO SECRETO" Binding="{Binding AssignedTo}" Width="*" />
                 <DataGridTextColumn Header="ESTADO" Binding="{Binding Status}" Width="120" />
+                <DataGridTemplateColumn Header="REINGRESO" Width="150">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="PERMITIR"
+                                    Tag="{Binding Participant}"
+                                    Click="ResetParticipant_Click"
+                                    IsEnabled="{Binding IsCompleted}"
+                                    Padding="8,5"
+                                    Background="#FFFFF4E2"
+                                    Foreground="#986A1F"
+                                    BorderThickness="0"
+                                    FontSize="10"
+                                    FontWeight="Bold"
+                                    Cursor="Hand" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
             </DataGrid.Columns>
         </DataGrid>
         <Grid Grid.Row="3" Margin="0,15,0,0">

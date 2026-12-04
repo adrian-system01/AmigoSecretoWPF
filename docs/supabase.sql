@@ -19,6 +19,73 @@ alter table public.secret_sessions
   add column if not exists participant_pins jsonb not null default '{}'::jsonb,
   add column if not exists pin_attempts jsonb not null default '{}'::jsonb;
 
+do $$
+begin
+  if exists (
+    select 1
+    from public.secret_sessions s
+    where ('YOVANA' = any(s.participants) and 'CINTHYA' = any(s.participants))
+       or ('VIANCA' = any(s.participants) and 'BIANCA' = any(s.participants))
+  ) then
+    raise exception 'Cannot rename participants because the new name already exists in a session.';
+  end if;
+end;
+$$;
+
+update public.secret_sessions as s
+set participants = array(
+      select case participant.name
+        when 'YOVANA' then 'CINTHYA'
+        when 'VIANCA' then 'BIANCA'
+        else participant.name
+      end
+      from unnest(s.participants) with ordinality as participant(name, ord)
+      order by participant.ord
+    ),
+    assignments = coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'participant', case item->>'participant'
+            when 'YOVANA' then 'CINTHYA'
+            when 'VIANCA' then 'BIANCA'
+            else item->>'participant'
+          end,
+          'assigned_to', case item->>'assigned_to'
+            when 'YOVANA' then 'CINTHYA'
+            when 'VIANCA' then 'BIANCA'
+            else item->>'assigned_to'
+          end
+        ) order by assignment.ord
+      )
+      from jsonb_array_elements(s.assignments) with ordinality as assignment(item, ord)
+    ), '[]'::jsonb),
+    participant_pins = coalesce((
+      select jsonb_object_agg(
+        case pin.key when 'YOVANA' then 'CINTHYA' when 'VIANCA' then 'BIANCA' else pin.key end,
+        pin.value
+      )
+      from jsonb_each(coalesce(s.participant_pins, '{}'::jsonb)) as pin(key, value)
+    ), '{}'::jsonb),
+    pin_attempts = coalesce((
+      select jsonb_object_agg(
+        case attempt.key when 'YOVANA' then 'CINTHYA' when 'VIANCA' then 'BIANCA' else attempt.key end,
+        attempt.value
+      )
+      from jsonb_each(coalesce(s.pin_attempts, '{}'::jsonb)) as attempt(key, value)
+    ), '{}'::jsonb),
+    completed = array(
+      select case participant.name
+        when 'YOVANA' then 'CINTHYA'
+        when 'VIANCA' then 'BIANCA'
+        else participant.name
+      end
+      from unnest(s.completed) with ordinality as participant(name, ord)
+      order by participant.ord
+    ),
+    updated_at = now()
+where 'YOVANA' = any(s.participants)
+   or 'VIANCA' = any(s.participants);
+
 create or replace function public.generate_participant_pins(p_names text[])
 returns jsonb
 language plpgsql
@@ -99,12 +166,12 @@ as $$
 declare
   names text[] := array[
     'LILIANA','ELMER','JUNIOR','YENIFER','ELISANDRO','ADRIAN',
-    'ANTHONY','ANGELINE','YOVANA','VIANCA','CINTHIA','FABIANA',
+    'ANTHONY','ANGELINE','CINTHYA','BIANCA','CINTHIA','FABIANA',
     'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS'
   ];
   recipients text[] := array[
-    'FABIANA','YOVANA','CINTHIA','ELMER','YENIFER','ANIEL',
-    'DYLAN','LILIANA','YANINA','JESUS','ADRIAN','VIANCA',
+    'FABIANA','CINTHYA','CINTHIA','ELMER','YENIFER','ANIEL',
+    'DYLAN','LILIANA','YANINA','JESUS','ADRIAN','BIANCA',
     'ANGELINE','NICOLAS','ANTHONY','ANGEL','ELISANDRO','NICSA','JUNIOR'
   ];
   assignments jsonb := '[]'::jsonb;
@@ -398,6 +465,40 @@ begin
 end;
 $$;
 
+create or replace function public.reset_participant(
+  p_session_id text,
+  p_password text,
+  p_name text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  row secret_sessions%rowtype;
+begin
+  select * into row from secret_sessions where id = p_session_id for update;
+  if row.id is null
+     or p_password is null
+     or not (row.password_hash = crypt(p_password, row.password_hash)) then
+    return jsonb_build_object('ok', false, 'message', 'Contraseña incorrecta.');
+  end if;
+
+  if p_name is null or not (p_name = any(row.participants)) then
+    return jsonb_build_object('ok', false, 'message', 'Participante no válido.');
+  end if;
+
+  update secret_sessions
+  set completed = array_remove(completed, p_name),
+      is_locked = false,
+      updated_at = now()
+  where id = p_session_id;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
 create or replace function public.new_draw_session(p_session_id text, p_password text)
 returns jsonb
 language plpgsql
@@ -408,7 +509,7 @@ declare
   row secret_sessions%rowtype;
   names text[] := array[
     'LILIANA','ELMER','JUNIOR','YENIFER','ELISANDRO','ADRIAN',
-    'ANTHONY','ANGELINE','YOVANA','VIANCA','CINTHIA','FABIANA',
+    'ANTHONY','ANGELINE','CINTHYA','BIANCA','CINTHIA','FABIANA',
     'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS'
   ];
   assignments jsonb := '[]'::jsonb;
@@ -462,6 +563,7 @@ revoke all on function public.check_participant(text,text,text) from public, ano
 revoke all on function public.enter_participant(text,text,text) from public, anon, authenticated;
 revoke all on function public.get_admin_status(text,text) from public;
 revoke all on function public.reset_session(text,text) from public;
+revoke all on function public.reset_participant(text,text,text) from public;
 revoke all on function public.new_draw_session(text,text) from public;
 
 grant execute on function public.get_session_status(text) to anon, authenticated;
@@ -470,6 +572,7 @@ grant execute on function public.check_participant(text,text,text) to anon, auth
 grant execute on function public.enter_participant(text,text,text) to anon, authenticated;
 grant execute on function public.get_admin_status(text,text) to anon, authenticated;
 grant execute on function public.reset_session(text,text) to anon, authenticated;
+grant execute on function public.reset_participant(text,text,text) to anon, authenticated;
 grant execute on function public.new_draw_session(text,text) to anon, authenticated;
 
 notify pgrst, 'reload schema';

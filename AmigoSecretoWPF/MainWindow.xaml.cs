@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     private static readonly string[] ParticipantNames =
     {
         "LILIANA", "ELMER", "JUNIOR", "YENIFER", "ELISANDRO", "ADRIAN",
-        "ANTHONY", "ANGELINE", "YOVANA", "VIANCA", "CINTHIA", "FABIANA",
+        "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "CINTHIA", "FABIANA",
         "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
     };
 
@@ -825,7 +825,9 @@ public partial class MainWindow : Window
             NameBox.Clear();
             string message = admin.WasNewDraw
                 ? "Nuevo sorteo listo. Ingresa tu nombre."
-                : "La ruleta se reinició con las mismas asignaciones. Ingresa un nombre para comenzar.";
+                : admin.ReenabledParticipant is not null
+                    ? $"El administrador permitió que {admin.ReenabledParticipant} vuelva a ingresar."
+                    : "La ruleta se reinició con las mismas asignaciones. Ingresa un nombre para comenzar.";
             SetEntryMessage(message, false);
             NameBox.Focus();
         }

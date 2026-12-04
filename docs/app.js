@@ -388,16 +388,22 @@ spinButton.addEventListener("click", async () => {
 
 async function reveal(name) {
   resultName.textContent = name;
+  countdownText.textContent = "20";
+  revealOverlay.classList.remove("exploding");
   revealOverlay.classList.remove("hidden");
   playResultSound();
-  createRevealBurst();
+  void createRevealBurst();
 
   for (let seconds = 20; seconds >= 1; seconds--) {
     countdownText.textContent = String(seconds).padStart(2, "0");
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 
+  countdownText.textContent = "00";
+  revealOverlay.classList.add("exploding");
+  await createRevealBurst(160, 0.9);
   revealOverlay.classList.add("hidden");
+  revealOverlay.classList.remove("exploding");
 }
 
 document.getElementById("adminButton").addEventListener("click", () => {
@@ -649,7 +655,11 @@ function startSnowfall() {
  requestAnimationFrame(animate);
 }
 
-function createRevealBurst() {
+function createRevealBurst(particleCount = 110, lifeDecay = 0.34) {
+ if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+   return Promise.resolve();
+ }
+
  const canvas = document.getElementById("burstCanvas");
  const context = canvas.getContext("2d");
  const scale = window.devicePixelRatio || 1;
@@ -659,7 +669,7 @@ function createRevealBurst() {
 
  const colors = ["#e8ad45", "#6558f5", "#19b99a", "#ffffff", "#ed708b", "#41be91"];
  const particles = [];
- for (let i = 0; i < 110; i++) {
+ for (let i = 0; i < particleCount; i++) {
    const angle = Math.random() * Math.PI * 2;
    const speed = 180 + Math.random() * 340;
    particles.push({
@@ -676,34 +686,40 @@ function createRevealBurst() {
  }
 
  let previous = performance.now();
- function animate(now) {
-   const delta = Math.min((now - previous) / 1000, 0.03);
-   previous = now;
-   context.clearRect(0, 0, innerWidth, innerHeight);
-   let active = false;
+ return new Promise(resolve => {
+   function animate(now) {
+     const delta = Math.min((now - previous) / 1000, 0.03);
+     previous = now;
+     context.clearRect(0, 0, innerWidth, innerHeight);
+     let active = false;
 
-   particles.forEach(particle => {
-     if (particle.life <= 0) return;
-     active = true;
-     particle.vy += 520 * delta;
-     particle.vx *= 0.992;
-     particle.x += particle.vx * delta;
-     particle.y += particle.vy * delta;
-     particle.rotation += particle.spin * delta;
-     particle.life -= delta * 0.34;
+     particles.forEach(particle => {
+       if (particle.life <= 0) return;
+       active = true;
+       particle.vy += 520 * delta;
+       particle.vx *= 0.992;
+       particle.x += particle.vx * delta;
+       particle.y += particle.vy * delta;
+       particle.rotation += particle.spin * delta;
+       particle.life -= delta * lifeDecay;
 
-     context.save();
-     context.translate(particle.x, particle.y);
-     context.rotate(particle.rotation);
-     context.globalAlpha = Math.max(particle.life, 0);
-     context.fillStyle = particle.color;
-     context.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
-     context.restore();
-   });
+       context.save();
+       context.translate(particle.x, particle.y);
+       context.rotate(particle.rotation);
+       context.globalAlpha = Math.max(particle.life, 0);
+       context.fillStyle = particle.color;
+       context.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
+       context.restore();
+     });
 
-   if (active) requestAnimationFrame(animate);
- }
- requestAnimationFrame(animate);
+     if (active) {
+       requestAnimationFrame(animate);
+     } else {
+       resolve();
+     }
+   }
+   requestAnimationFrame(animate);
+ });
 }
 
 startSnowfall();

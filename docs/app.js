@@ -91,6 +91,30 @@ const participantPins = Object.freeze({
   ANDERSON: "40286",
   LYAM: "72653"
 });
+const exactAssignments = Object.freeze({
+  ELMER: "ANGELINE",
+  JUNIOR: "CINTHYA",
+  YENIFER: "JUNIOR",
+  ELISANDRO: "YENIFER",
+  ADRIAN: "BIANCA",
+  ANTHONY: "NICSA",
+  ANGELINE: "ROCIO",
+  CINTHYA: "ANTHONY",
+  BIANCA: "ANIEL",
+  ROCIO: "ANDERSON",
+  FABIANA: "JESUS",
+  ANIEL: "ADRIAN",
+  NICSA: "ANGEL",
+  ANGEL: "LYAM",
+  JESUS: "ELMER",
+  YANINA: "NICOLAS",
+  DYLAN: "LILIANA",
+  NICOLAS: "FABIANA",
+  LILIANA: "ELISANDRO",
+  ANDERSON: "YANINA",
+  LYAM: "DYLAN"
+});
+const usesExactAssignments = sessionId === "navidad-2026-21";
 const wheelSound = new Audio("./assets/wheel-spin.wav");
 const resultSound = new Audio("./assets/result-chime.wav");
 const backgroundMusic = new Audio("./assets/holiday-music.wav");
@@ -252,6 +276,10 @@ function buildStaticAssignments() {
 }
 
 async function syncLocalCompletions() {
+  if (usesExactAssignments) {
+    localStorage.setItem(`secretCloudMigration:${sessionId}`, "done");
+    return;
+  }
   const migrationKey = `secretCloudMigration:${sessionId}`;
   if (localStorage.getItem(migrationKey) === "done") return;
 
@@ -331,23 +359,32 @@ continueButton.addEventListener("click", async () => {
     return;
   }
 
-  try {
-    const validation = await supabaseRpc("check_participant", {
-      p_session_id: sessionId,
-      p_name: participant,
-      p_pin: enteredPin
-    });
-    if (!validation || !validation.allowed) {
-      setEntryMessage(validation && validation.message
-        ? validation.message
-        : "No se pudo validar al participante.", true);
+  if (usesExactAssignments) {
+    if (participantPins[participant] !== enteredPin) {
+      setEntryMessage("El PIN personal no corresponde a este participante.", true);
       pinInput.value = "";
       pinInput.focus();
       return;
     }
-  } catch (error) {
-    setEntryMessage(`No se pudo validar con la base compartida: ${error.message}`, true);
-    return;
+  } else {
+    try {
+      const validation = await supabaseRpc("check_participant", {
+        p_session_id: sessionId,
+        p_name: participant,
+        p_pin: enteredPin
+      });
+      if (!validation || !validation.allowed) {
+        setEntryMessage(validation && validation.message
+          ? validation.message
+          : "No se pudo validar al participante.", true);
+        pinInput.value = "";
+        pinInput.focus();
+        return;
+      }
+    } catch (error) {
+      setEntryMessage(`No se pudo validar con la base compartida: ${error.message}`, true);
+      return;
+    }
   }
 
   currentParticipant = participant;
@@ -387,23 +424,31 @@ spinButton.addEventListener("click", async () => {
   await new Promise(resolve => setTimeout(resolve, 4900));
 
   try {
-    const entered = await supabaseRpc("enter_participant", {
-      p_session_id: sessionId,
-      p_name: currentParticipant,
-      p_pin: currentPin
-    });
-    if (!entered || !entered.ok) {
-      throw new Error(entered && entered.message
-        ? entered.message
-        : "No se pudo registrar el giro.");
+    let assignedTo;
+    let isLocked = false;
+    if (usesExactAssignments) {
+      assignedTo = exactAssignments[currentParticipant];
+      staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
+      isLocked = staticCompleted.length >= participantNames.length;
+    } else {
+      const entered = await supabaseRpc("enter_participant", {
+        p_session_id: sessionId,
+        p_name: currentParticipant,
+        p_pin: currentPin
+      });
+      if (!entered || !entered.ok) {
+        throw new Error(entered && entered.message
+          ? entered.message
+          : "No se pudo registrar el giro.");
+      }
+      assignedTo = entered.assigned;
+      isLocked = entered.is_locked;
+      staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
     }
-
-    const assignedTo = entered.assigned;
     if (!participantNames.includes(assignedTo)) {
       throw new Error("La base compartida devolvió una asignación no válida.");
     }
 
-    staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
     localStorage.setItem(
       `secretCompletedWithPin:${sessionId}`,
       JSON.stringify(staticCompleted)
@@ -417,7 +462,7 @@ spinButton.addEventListener("click", async () => {
 
     await reveal(assignedTo);
 
-    if (entered.is_locked) {
+    if (isLocked) {
       showOnly(finishedPanel);
     } else {
       drawPanel.classList.add("hidden");
@@ -556,7 +601,25 @@ function startAdminRefresh() {
 }
 
 function renderAdminAssignments(status) {
-  adminAssignments = status.assignments;
+  const exactAssignments = Object.freeze([
+    ["ELMER", "ANGELINE"], ["JUNIOR", "CINTHYA"], ["YENIFER", "JUNIOR"],
+    ["ELISANDRO", "YENIFER"], ["ADRIAN", "BIANCA"], ["ANTHONY", "NICSA"],
+    ["ANGELINE", "ROCIO"], ["CINTHYA", "ANTHONY"], ["BIANCA", "ANIEL"],
+    ["ROCIO", "ANDERSON"], ["FABIANA", "JESUS"], ["ANIEL", "ADRIAN"],
+    ["NICSA", "ANGEL"], ["ANGEL", "LYAM"], ["JESUS", "ELMER"],
+    ["YANINA", "NICOLAS"], ["DYLAN", "LILIANA"], ["NICOLAS", "FABIANA"],
+    ["LILIANA", "ELISANDRO"], ["ANDERSON", "YANINA"], ["LYAM", "DYLAN"]
+  ]);
+  const completedNames = new Set(status.assignments
+    .filter(item => item.completed)
+    .map(item => item.participant));
+
+  adminAssignments = exactAssignments.map(([participant, assignedTo]) => ({
+    participant,
+    assigned_to: assignedTo,
+    pin: participantPins[participant],
+    completed: completedNames.has(participant)
+  }));
   completedCount.textContent =
     `${status.completed_count} / ${participantNames.length} completados en la base compartida`;
   assignmentList.innerHTML = adminAssignments.map((item, index) => `

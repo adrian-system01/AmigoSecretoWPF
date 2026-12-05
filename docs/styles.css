@@ -341,13 +341,13 @@ footer {
 
 .modal-card {
   position: relative;
-  width: min(620px, 100%);
-  max-height: 88vh;
+  width: min(1080px, 100%);
+  max-height: 92vh;
   overflow: auto;
   border-radius: 20px;
   background: #fff;
   color: #172033;
-  padding: 28px;
+  padding: 24px;
   text-align: center;
 }
 
@@ -355,21 +355,25 @@ footer {
 .modal-card h2 { margin-bottom: 18px; }
 .modal-card label { text-align: left; }
 .modal-card .close { position: absolute; right: 12px; top: 8px; background: transparent; color: #8993a4; font-size: 28px; }
-.assignment-list { display: grid; gap: 8px; max-height: 40vh; overflow: auto; }
+.assignment-list { display: grid; gap: 6px; max-height: 58vh; overflow: auto; padding-right: 4px; }
 .assignment-header, .assignment-row {
   display: grid;
-  grid-template-columns: minmax(100px, 1.1fr) 85px minmax(120px, 1.2fr) 90px minmax(110px, 1fr);
-  gap: 8px;
+  grid-template-columns: minmax(170px, 1.25fr) 120px minmax(170px, 1.25fr) 110px minmax(150px, 1fr);
+  gap: 10px;
   align-items: center;
   text-align: left;
 }
 .assignment-header {
+  position: sticky;
+  top: -24px;
+  z-index: 2;
+  background: #fff;
   padding: 8px 10px 0;
   color: #8993a4;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
 }
-.assignment-row { padding: 10px; border-bottom: 1px solid #e9ecf2; font-size: 12px; }
+.assignment-row { min-height: 48px; padding: 8px 10px; border: 1px solid #edf0f5; border-radius: 8px; font-size: 13px; }
 .pin-code { font-family: Consolas, monospace; font-weight: 800; letter-spacing: .08em; color: #5144db; }
 .participant-reset { min-height: 34px; padding: 6px 8px; font-size: 10px; }
 .participant-reset:disabled { opacity: .5; cursor: not-allowed; }
@@ -507,7 +511,12 @@ footer {
     min-height: 44px;
   }
   .admin-actions { flex-direction: column; }
-  .assignment-row { grid-template-columns: 1fr; }
+  .assignment-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+  }
+  .assignment-row strong { grid-column: 1 / -1; }
+  .assignment-row .participant-reset { grid-column: 1 / -1; }
   .assignment-header { display: none; }
   .reveal-card { padding: 24px 22px; border-radius: 22px; }
 }

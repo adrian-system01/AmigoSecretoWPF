@@ -276,12 +276,8 @@ function buildStaticAssignments() {
 }
 
 async function syncLocalCompletions() {
-  if (usesExactAssignments) {
-    localStorage.setItem(`secretCloudMigration:${sessionId}`, "done");
-    return;
-  }
   const migrationKey = `secretCloudMigration:${sessionId}`;
-  if (localStorage.getItem(migrationKey) === "done") return;
+  if (!usesExactAssignments && localStorage.getItem(migrationKey) === "done") return;
 
   for (const participant of staticCompleted) {
     const result = await supabaseRpc("sync_completed_participant", {
@@ -429,7 +425,17 @@ spinButton.addEventListener("click", async () => {
     if (usesExactAssignments) {
       assignedTo = exactAssignments[currentParticipant];
       staticCompleted = [...new Set([...staticCompleted, currentParticipant])];
-      isLocked = staticCompleted.length >= participantNames.length;
+      const synced = await supabaseRpc("sync_completed_participant", {
+        p_session_id: sessionId,
+        p_name: currentParticipant,
+        p_pin: currentPin
+      });
+      if (!synced || !synced.ok) {
+        throw new Error(synced && synced.message
+          ? synced.message
+          : "No se pudo registrar el giro compartido.");
+      }
+      isLocked = Boolean(synced.is_locked);
     } else {
       const entered = await supabaseRpc("enter_participant", {
         p_session_id: sessionId,

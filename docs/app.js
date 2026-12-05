@@ -1,7 +1,8 @@
 const participantNames = [
   "LILIANA", "ELMER", "JUNIOR", "YENIFER", "ELISANDRO", "ADRIAN",
-  "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "CINTHIA", "FABIANA",
-  "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
+  "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "ROCIO", "FABIANA",
+  "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS",
+  "ANDERSON", "LYAM"
 ];
 const participantAliases = Object.freeze({
   YOVANA: "CINTHYA",
@@ -34,7 +35,7 @@ const completedCount = document.getElementById("completedCount");
 const supabaseConfig = window.SUPABASE_CONFIG || {};
 const supabaseUrl = String(supabaseConfig.url || "").replace(/\/+$/, "");
 const supabaseAnonKey = String(supabaseConfig.anonKey || "");
-const sessionId = new URLSearchParams(location.search).get("session") || "navidad-2026-reingreso";
+const sessionId = new URLSearchParams(location.search).get("session") || "navidad-2026-21";
 let currentParticipant = null;
 let currentPin = null;
 let isSpinning = false;
@@ -78,7 +79,7 @@ const participantPins = Object.freeze({
   ANGELINE: "20874",
   CINTHYA: "93156",
   BIANCA: "37420",
-  CINTHIA: "85631",
+  ROCIO: "85631",
   FABIANA: "49027",
   ANIEL: "16285",
   NICSA: "70349",
@@ -86,7 +87,9 @@ const participantPins = Object.freeze({
   JESUS: "29473",
   YANINA: "64802",
   DYLAN: "31759",
-  NICOLAS: "97524"
+  NICOLAS: "97524",
+  ANDERSON: "40286",
+  LYAM: "72653"
 });
 const wheelSound = new Audio("./assets/wheel-spin.wav");
 const resultSound = new Audio("./assets/result-chime.wav");

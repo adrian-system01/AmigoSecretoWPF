@@ -17,8 +17,9 @@ public partial class MainWindow : Window
     private static readonly string[] ParticipantNames =
     {
         "LILIANA", "ELMER", "JUNIOR", "YENIFER", "ELISANDRO", "ADRIAN",
-        "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "CINTHIA", "FABIANA",
-        "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS"
+        "ANTHONY", "ANGELINE", "CINTHYA", "BIANCA", "ROCIO", "FABIANA",
+        "ANIEL", "NICSA", "ANGEL", "JESUS", "YANINA", "DYLAN", "NICOLAS",
+        "ANDERSON", "LYAM"
     };
     private static readonly IReadOnlyDictionary<string, string> ParticipantAliases =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

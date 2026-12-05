@@ -15,11 +15,11 @@ El proyecto apunta a `net8.0-windows` y utiliza WPF. No necesita paquetes NuGet 
 
 - La primera vez solicita crear una contraseña de administrador de al menos 8 caracteres.
 - Después aparece la pantalla para que cada persona escriba su nombre exactamente como figura en la lista.
-- La ruleta conserva visibles los 19 participantes.
+- La ruleta conserva visibles los 21 participantes.
 - Cada participante puede completar el sorteo una sola vez.
 - El resultado aparece durante 20 segundos, luego desaparece con una animación de partículas.
 - Después queda habilitado el ingreso del siguiente participante.
-- Al completar los 19 participantes, la sesión queda cerrada.
+- Al completar los 21 participantes, la sesión queda cerrada.
 
 ## Acceso del administrador
 
@@ -39,7 +39,7 @@ Los giros web que ya estaban guardados en un teléfono solo se pueden importar c
 
 ## Participantes incluidos
 
-LILIANA, ELMER, JUNIOR, YENIFER, ELISANDRO, ADRIAN, ANTHONY, ANGELINE, CINTHYA, BIANCA, CINTHIA, FABIANA, ANIEL, NICSA, ANGEL, JESUS, YANINA, DYLAN y NICOLAS.
+LILIANA, ELMER, JUNIOR, YENIFER, ELISANDRO, ADRIAN, ANTHONY, ANGELINE, CINTHYA, BIANCA, ROCIO, FABIANA, ANIEL, NICSA, ANGEL, JESUS, YANINA, DYLAN, NICOLAS, ANDERSON y LYAM.
 
 ## Regla del sorteo
 

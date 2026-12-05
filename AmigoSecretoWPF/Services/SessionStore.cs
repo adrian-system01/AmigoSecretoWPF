@@ -10,25 +10,27 @@ public sealed class SessionStore
     private static readonly IReadOnlyDictionary<string, string> ProvidedAssignments =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["LILIANA"] = "FABIANA",
-            ["ELMER"] = "CINTHYA",
-            ["JUNIOR"] = "CINTHIA",
-            ["YENIFER"] = "ELMER",
+            ["ELMER"] = "ANGELINE",
+            ["JUNIOR"] = "CINTHYA",
+            ["YENIFER"] = "JUNIOR",
             ["ELISANDRO"] = "YENIFER",
-            ["ADRIAN"] = "ANIEL",
-            ["ANTHONY"] = "DYLAN",
-            ["ANGELINE"] = "LILIANA",
-            ["CINTHYA"] = "YANINA",
-            ["BIANCA"] = "JESUS",
-            ["CINTHIA"] = "ADRIAN",
-            ["FABIANA"] = "BIANCA",
-            ["ANIEL"] = "ANGELINE",
-            ["NICSA"] = "NICOLAS",
-            ["ANGEL"] = "ANTHONY",
-            ["JESUS"] = "ANGEL",
-            ["YANINA"] = "ELISANDRO",
-            ["DYLAN"] = "NICSA",
-            ["NICOLAS"] = "JUNIOR"
+            ["ADRIAN"] = "BIANCA",
+            ["ANTHONY"] = "NICSA",
+            ["ANGELINE"] = "ROCIO",
+            ["CINTHYA"] = "ANTHONY",
+            ["BIANCA"] = "ANIEL",
+            ["ROCIO"] = "ANDERSON",
+            ["FABIANA"] = "JESUS",
+            ["ANIEL"] = "ADRIAN",
+            ["NICSA"] = "ANGEL",
+            ["ANGEL"] = "LYAM",
+            ["JESUS"] = "ELMER",
+            ["YANINA"] = "NICOLAS",
+            ["DYLAN"] = "LILIANA",
+            ["NICOLAS"] = "FABIANA",
+            ["LILIANA"] = "ELISANDRO",
+            ["ANDERSON"] = "YANINA",
+            ["LYAM"] = "DYLAN"
         };
 
     private static readonly IReadOnlyDictionary<string, string> ParticipantNameCorrections =

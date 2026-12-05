@@ -166,13 +166,15 @@ as $$
 declare
   names text[] := array[
     'LILIANA','ELMER','JUNIOR','YENIFER','ELISANDRO','ADRIAN',
-    'ANTHONY','ANGELINE','CINTHYA','BIANCA','CINTHIA','FABIANA',
-    'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS'
+    'ANTHONY','ANGELINE','CINTHYA','BIANCA','ROCIO','FABIANA',
+    'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS',
+    'ANDERSON','LYAM'
   ];
   recipients text[] := array[
-    'FABIANA','CINTHYA','CINTHIA','ELMER','YENIFER','ANIEL',
-    'DYLAN','LILIANA','YANINA','JESUS','ADRIAN','BIANCA',
-    'ANGELINE','NICOLAS','ANTHONY','ANGEL','ELISANDRO','NICSA','JUNIOR'
+    'ELISANDRO','ANGELINE','CINTHYA','JUNIOR','YENIFER','BIANCA',
+    'NICSA','ROCIO','ANTHONY','ANIEL','ANDERSON','JESUS',
+    'ADRIAN','ANGEL','LYAM','ELMER','NICOLAS','LILIANA',
+    'FABIANA','YANINA','DYLAN'
   ];
   assignments jsonb := '[]'::jsonb;
   participant_pins jsonb;
@@ -197,7 +199,7 @@ begin
     'ANGELINE', '20874',
     'CINTHYA', '93156',
     'BIANCA', '37420',
-    'CINTHIA', '85631',
+    'ROCIO', '85631',
     'FABIANA', '49027',
     'ANIEL', '16285',
     'NICSA', '70349',
@@ -205,7 +207,9 @@ begin
     'JESUS', '29473',
     'YANINA', '64802',
     'DYLAN', '31759',
-    'NICOLAS', '97524'
+    'NICOLAS', '97524',
+    'ANDERSON', '40286',
+    'LYAM', '72653'
   );
 
   for i in 1..array_length(names, 1) loop
@@ -610,8 +614,9 @@ declare
   row secret_sessions%rowtype;
   names text[] := array[
     'LILIANA','ELMER','JUNIOR','YENIFER','ELISANDRO','ADRIAN',
-    'ANTHONY','ANGELINE','CINTHYA','BIANCA','CINTHIA','FABIANA',
-    'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS'
+    'ANTHONY','ANGELINE','CINTHYA','BIANCA','ROCIO','FABIANA',
+    'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS',
+    'ANDERSON','LYAM'
   ];
   assignments jsonb := '[]'::jsonb;
   participant_pins jsonb;
@@ -627,19 +632,19 @@ begin
     return jsonb_build_object('ok', false);
   end if;
 
-  for i in reverse 19..2 loop
+  for i in reverse 21..2 loop
     j := 1 + floor(random() * i)::integer;
     temporary := names[i];
     names[i] := names[j];
     names[j] := temporary;
   end loop;
 
-  assignment_offset := 1 + floor(random() * 18)::integer;
+  assignment_offset := 1 + floor(random() * 20)::integer;
   participant_pins := public.generate_participant_pins(names);
-  for i in 1..19 loop
+  for i in 1..21 loop
     assignments := assignments || jsonb_build_object(
       'participant', names[i],
-      'assigned_to', names[1 + ((i - 1 + assignment_offset) % 19)]
+      'assigned_to', names[1 + ((i - 1 + assignment_offset) % 21)]
     );
   end loop;
 

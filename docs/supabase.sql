@@ -519,6 +519,20 @@ set search_path = public, extensions, pg_temp
 as $$
 declare
   row secret_sessions%rowtype;
+  names text[] := array[
+    'LILIANA','ELMER','JUNIOR','YENIFER','ELISANDRO','ADRIAN',
+    'ANTHONY','ANGELINE','CINTHYA','BIANCA','ROCIO','FABIANA',
+    'ANIEL','NICSA','ANGEL','JESUS','YANINA','DYLAN','NICOLAS',
+    'ANDERSON','LYAM'
+  ];
+  recipients text[] := array[
+    'ELISANDRO','ANGELINE','CINTHYA','JUNIOR','YENIFER','BIANCA',
+    'NICSA','ROCIO','ANTHONY','ANIEL','ANDERSON','JESUS',
+    'ADRIAN','ANGEL','LYAM','ELMER','NICOLAS','LILIANA',
+    'FABIANA','YANINA','DYLAN'
+  ];
+  assignments jsonb := '[]'::jsonb;
+  i integer;
 begin
   select * into row from secret_sessions where id = p_session_id;
   if row.id is null
@@ -527,10 +541,19 @@ begin
     return jsonb_build_object('ok', false);
   end if;
 
+  for i in 1..array_length(names, 1) loop
+    assignments := assignments || jsonb_build_object(
+      'participant', names[i],
+      'assigned_to', recipients[i]
+    );
+  end loop;
+
   update secret_sessions
   set completed = '{}'::text[],
       pin_attempts = '{}'::jsonb,
       is_locked = false,
+      participants = names,
+      assignments = assignments,
       updated_at = now()
   where id = p_session_id;
   return jsonb_build_object('ok', true);
@@ -621,9 +644,6 @@ declare
   assignments jsonb := '[]'::jsonb;
   participant_pins jsonb;
   i integer;
-  j integer;
-  temporary text;
-  assignment_offset integer;
 begin
   select * into row from secret_sessions where id = p_session_id;
   if row.id is null
@@ -632,19 +652,35 @@ begin
     return jsonb_build_object('ok', false);
   end if;
 
-  for i in reverse 21..2 loop
-    j := 1 + floor(random() * i)::integer;
-    temporary := names[i];
-    names[i] := names[j];
-    names[j] := temporary;
-  end loop;
-
-  assignment_offset := 1 + floor(random() * 20)::integer;
   participant_pins := public.generate_participant_pins(names);
+  assignments := '[]'::jsonb;
   for i in 1..21 loop
     assignments := assignments || jsonb_build_object(
       'participant', names[i],
-      'assigned_to', names[1 + ((i - 1 + assignment_offset) % 21)]
+      'assigned_to',
+      case names[i]
+        when 'ELMER' then 'ANGELINE'
+        when 'JUNIOR' then 'CINTHYA'
+        when 'YENIFER' then 'JUNIOR'
+        when 'ELISANDRO' then 'YENIFER'
+        when 'ADRIAN' then 'BIANCA'
+        when 'ANTHONY' then 'NICSA'
+        when 'ANGELINE' then 'ROCIO'
+        when 'CINTHYA' then 'ANTHONY'
+        when 'BIANCA' then 'ANIEL'
+        when 'ROCIO' then 'ANDERSON'
+        when 'FABIANA' then 'JESUS'
+        when 'ANIEL' then 'ADRIAN'
+        when 'NICSA' then 'ANGEL'
+        when 'ANGEL' then 'LYAM'
+        when 'JESUS' then 'ELMER'
+        when 'YANINA' then 'NICOLAS'
+        when 'DYLAN' then 'LILIANA'
+        when 'NICOLAS' then 'FABIANA'
+        when 'LILIANA' then 'ELISANDRO'
+        when 'ANDERSON' then 'YANINA'
+        when 'LYAM' then 'DYLAN'
+      end
     );
   end loop;
 

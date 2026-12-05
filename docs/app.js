@@ -627,7 +627,9 @@ function renderAdminAssignments(status) {
       <strong>${index + 1}. ${item.participant}</strong>
       <span class="pin-code">${item.pin}</span>
       <span>${item.assigned_to}</span>
-      <span>${item.completed ? "Completado" : "Pendiente"}</span>
+      <span class="${item.completed ? "status-completed" : "status-pending"}">
+        ${item.completed ? "Completado" : "Pendiente"}
+      </span>
       <button class="participant-reset secondary" type="button"
         data-participant="${item.participant}" ${item.completed ? "" : "disabled"}>
         Permitir reingreso

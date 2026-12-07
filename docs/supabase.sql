@@ -531,7 +531,16 @@ declare
     'ADRIAN','ANGEL','LYAM','ELMER','NICOLAS','LILIANA',
     'FABIANA','YANINA','DYLAN'
   ];
-  assignments jsonb := '[]'::jsonb;
+  fixed_participant_pins jsonb := jsonb_build_object(
+    'LILIANA','58427','ELMER','19368','JUNIOR','74291',
+    'YENIFER','35604','ELISANDRO','82915','ADRIAN','46732',
+    'ANTHONY','61598','ANGELINE','20874','CINTHYA','93156',
+    'BIANCA','37420','ROCIO','85631','FABIANA','49027',
+    'ANIEL','16285','NICSA','70349','ANGEL','52816',
+    'JESUS','29473','YANINA','64802','DYLAN','31759',
+    'NICOLAS','97524','ANDERSON','40286','LYAM','72653'
+  );
+  fixed_assignments jsonb := '[]'::jsonb;
   i integer;
 begin
   select * into row from secret_sessions where id = p_session_id;
@@ -542,7 +551,7 @@ begin
   end if;
 
   for i in 1..array_length(names, 1) loop
-    assignments := assignments || jsonb_build_object(
+    fixed_assignments := fixed_assignments || jsonb_build_object(
       'participant', names[i],
       'assigned_to', recipients[i]
     );
@@ -553,7 +562,8 @@ begin
       pin_attempts = '{}'::jsonb,
       is_locked = false,
       participants = names,
-      assignments = assignments,
+      assignments = fixed_assignments,
+      participant_pins = fixed_participant_pins,
       updated_at = now()
   where id = p_session_id;
   return jsonb_build_object('ok', true);
